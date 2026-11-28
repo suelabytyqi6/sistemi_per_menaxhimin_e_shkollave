@@ -1,290 +1,701 @@
 <!DOCTYPE html>
 <html lang="sq">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Sistemi për Menaxhimin e Shkollave</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
-    <style>
-        body {
-            background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 50%, #0f172a 100%);
-            min-height: 100vh;
-        }
-        .glass-card {
-            background: rgba(30, 41, 59, 0.7);
-            backdrop-filter: blur(12px);
-            border: 1px solid rgba(255, 255, 255, 0.1);
-        }
-        .status-btn.active {
-            transform: scale(1.02);
-        }
-    </style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sistemi i Menaxhimit të Shkollave</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
 </head>
-<body class="text-slate-100 font-sans antialiased">
-    <div class="container mx-auto px-4 py-8 max-w-6xl">
-        
-        <!-- Header -->
-        <header class="flex flex-col md:flex-row justify-between items-center mb-8 pb-6 border-b border-slate-700/60 gap-4">
-            <div>
-                <h1 class="text-3xl font-extrabold bg-gradient-to-r from-blue-400 to-indigo-400 bg-clip-text text-transparent">
-                    Sistemi për Menaxhimin e Shkollave
-                </h1>
-                <p class="text-slate-400 text-sm mt-1">Moduli i Menaxhimit të Prezencës & Statistical Dashboard</p>
-            </div>
-            <div class="flex items-center gap-3">
-                <span class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                    <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span> MySQL Connected
-                </span>
-            </div>
-        </header>
-
-        <!-- Stat Cards -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-            <div class="glass-card rounded-2xl p-5 shadow-lg">
-                <div class="flex justify-between items-start">
-                    <div>
-                        <p class="text-xs font-medium text-slate-400 uppercase tracking-wider">Gjithsej Regjistrime</p>
-                        <h3 class="text-2xl font-bold text-white mt-1" id="stat-total">0</h3>
-                    </div>
-                    <div class="p-3 bg-blue-500/10 text-blue-400 rounded-xl">
-                        <i class="fa-solid fa-users text-lg"></i>
-                    </div>
-                </div>
-            </div>
-            <div class="glass-card rounded-2xl p-5 shadow-lg">
-                <div class="flex justify-between items-start">
-                    <div>
-                        <p class="text-xs font-medium text-slate-400 uppercase tracking-wider">Të Pranishëm</p>
-                        <h3 class="text-2xl font-bold text-emerald-400 mt-1" id="stat-present">0</h3>
-                    </div>
-                    <div class="p-3 bg-emerald-500/10 text-emerald-400 rounded-xl">
-                        <i class="fa-solid fa-user-check text-lg"></i>
-                    </div>
-                </div>
-            </div>
-            <div class="glass-card rounded-2xl p-5 shadow-lg">
-                <div class="flex justify-between items-start">
-                    <div>
-                        <p class="text-xs font-medium text-slate-400 uppercase tracking-wider">Mungesa</p>
-                        <h3 class="text-2xl font-bold text-rose-400 mt-1" id="stat-absent">0</h3>
-                    </div>
-                    <div class="p-3 bg-rose-500/10 text-rose-400 rounded-xl">
-                        <i class="fa-solid fa-user-xmark text-lg"></i>
-                    </div>
-                </div>
-            </div>
-            <div class="glass-card rounded-2xl p-5 shadow-lg">
-                <div class="flex justify-between items-start">
-                    <div>
-                        <p class="text-xs font-medium text-slate-400 uppercase tracking-wider">Vonesa / Arsyetuar</p>
-                        <h3 class="text-2xl font-bold text-amber-400 mt-1" id="stat-other">0</h3>
-                    </div>
-                    <div class="p-3 bg-amber-500/10 text-amber-400 rounded-xl">
-                        <i class="fa-solid fa-clock text-lg"></i>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- Main Content Grid -->
-        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
-            
-            <!-- Form Card -->
-            <div class="glass-card rounded-2xl p-6 shadow-xl h-fit">
-                <h2 class="text-xl font-bold text-white mb-6 flex items-center gap-2">
-                    <i class="fa-solid fa-pen-to-square text-blue-400"></i> Regjistro Prezencën
-                </h2>
-                <form id="attendanceForm" class="space-y-5">
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-300 uppercase mb-2">ID ose Emri i Studentit</label>
-                        <div class="relative">
-                            <i class="fa-solid fa-id-card absolute left-3.5 top-3.5 text-slate-500"></i>
-                            <input type="text" id="student_id" required placeholder="p.sh. STD-102"
-                                class="w-full bg-slate-900/60 border border-slate-700 rounded-xl py-2.5 pl-10 pr-4 text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition">
-                        </div>
-                    </div>
-
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-300 uppercase mb-2">Data</label>
-                        <div class="relative">
-                            <i class="fa-solid fa-calendar-day absolute left-3.5 top-3.5 text-slate-500"></i>
-                            <input type="date" id="date" required
-                                class="w-full bg-slate-900/60 border border-slate-700 rounded-xl py-2.5 pl-10 pr-4 text-white focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition">
-                        </div>
-                    </div>
-
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-300 uppercase mb-2">Statusi</label>
-                        <input type="hidden" id="status" value="I pranishëm">
-                        <div class="grid grid-cols-2 gap-2">
-                            <button type="button" onclick="selectStatus('I pranishëm')" id="btn-present"
-                                class="status-btn active p-2.5 rounded-xl text-xs font-semibold border border-emerald-500/30 bg-emerald-500/20 text-emerald-300 hover:bg-emerald-500/30 transition flex items-center justify-center gap-1.5">
-                                <i class="fa-solid fa-check"></i> I pranishëm
-                            </button>
-                            <button type="button" onclick="selectStatus('Pa arsye')" id="btn-absent"
-                                class="status-btn p-2.5 rounded-xl text-xs font-semibold border border-slate-700 bg-slate-800/50 text-slate-400 hover:bg-rose-500/20 hover:text-rose-300 hover:border-rose-500/30 transition flex items-center justify-center gap-1.5">
-                                <i class="fa-solid fa-xmark"></i> Pa arsye
-                            </button>
-                            <button type="button" onclick="selectStatus('Me arsye')" id="btn-excused"
-                                class="status-btn p-2.5 rounded-xl text-xs font-semibold border border-slate-700 bg-slate-800/50 text-slate-400 hover:bg-blue-500/20 hover:text-blue-300 hover:border-blue-500/30 transition flex items-center justify-center gap-1.5">
-                                <i class="fa-solid fa-file-medical"></i> Me arsye
-                            </button>
-                            <button type="button" onclick="selectStatus('Vonesë')" id="btn-late"
-                                class="status-btn p-2.5 rounded-xl text-xs font-semibold border border-slate-700 bg-slate-800/50 text-slate-400 hover:bg-amber-500/20 hover:text-amber-300 hover:border-amber-500/30 transition flex items-center justify-center gap-1.5">
-                                <i class="fa-solid fa-clock"></i> Vonesë
-                            </button>
-                        </div>
-                    </div>
-
-                    <button type="submit"
-                        class="w-full bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-semibold py-3 px-4 rounded-xl shadow-lg shadow-indigo-500/25 transition duration-200 flex items-center justify-center gap-2">
-                        <i class="fa-solid fa-floppy-disk"></i> Ruaj Prezencën
-                    </button>
-                </form>
-            </div>
-
-            <!-- Table Card -->
-            <div class="glass-card rounded-2xl p-6 shadow-xl lg:col-span-2 flex flex-col justify-between">
-                <div>
-                    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
-                        <h2 class="text-xl font-bold text-white flex items-center gap-2">
-                            <i class="fa-solid fa-list-check text-indigo-400"></i> Historiku i Prezencës
-                        </h2>
-                        <div class="relative w-full sm:w-64">
-                            <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-3 text-slate-500 text-xs"></i>
-                            <input type="text" id="searchInput" onkeyup="filterTable()" placeholder="Kërko studentin..."
-                                class="w-full bg-slate-900/60 border border-slate-700 rounded-xl py-1.5 pl-9 pr-3 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500">
-                        </div>
-                    </div>
-
-                    <div class="overflow-x-auto rounded-xl border border-slate-700/60">
-                        <table class="w-full text-left text-sm text-slate-300">
-                            <thead class="bg-slate-800/80 text-xs uppercase text-slate-400 border-b border-slate-700">
-                                <tr>
-                                    <th class="py-3 px-4"># ID</th>
-                                    <th class="py-3 px-4">Studenti</th>
-                                    <th class="py-3 px-4">Data</th>
-                                    <th class="py-3 px-4">Statusi</th>
-                                </tr>
-                            </thead>
-                            <tbody id="attendanceTable" class="divide-y divide-slate-800">
-                                <!-- Do të mbushet nga JS -->
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
-
-        </div>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <h1>Sistemi i Menaxhimit të Shkollave</h1>
+      <span class="subtitle">Portal Akademik • Flask + MySQL</span>
     </div>
+    <div id="session-bar" class="session-bar">
+      <button id="btn-health" type="button" class="btn btn-secondary btn-sm">Testo DB</button>
+      <button id="theme-toggle" type="button" class="theme-toggle" aria-label="Ndrysho temën" title="Ndrysho temën">
+        <span class="theme-icon" aria-hidden="true">☾</span>
+        <span class="theme-label">Navy</span>
+      </button>
+      <span id="user-badge" class="badge badge-muted">I paidentifikuar</span>
+      <button id="btn-logout" type="button" class="btn btn-danger btn-sm hidden">Dil (Logout)</button>
+    </div>
+  </header>
 
-    <script>
-        document.getElementById('date').valueAsDate = new Date();
+  <main class="container">
+    <div id="alert-box" class="alert hidden" role="alert"></div>
 
-        function selectStatus(status) {
-            document.getElementById('status').value = status;
-            const buttons = {
-                'I pranishëm': { id: 'btn-present', activeClass: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30' },
-                'Pa arsye': { id: 'btn-absent', activeClass: 'bg-rose-500/20 text-rose-300 border-rose-500/30' },
-                'Me arsye': { id: 'btn-excused', activeClass: 'bg-blue-500/20 text-blue-300 border-blue-500/30' },
-                'Vonesë': { id: 'btn-late', activeClass: 'bg-amber-500/20 text-amber-300 border-amber-500/30' }
-            };
+    <!-- SEKSIONI I AUTENTIKIMIT -->
+    <section id="auth-section" class="auth-layout">
+      <div class="auth-hero">
+        <div class="eyebrow">PORTALI AKADEMIK</div>
+        <h2>Menaxho shkollën nga një vend i vetëm.</h2>
+        <p>Nxënës, mësues, prindër, nota, prezenca dhe njoftime — gjithçka e organizuar në një pamje të qartë.</p>
+        <div class="hero-pills">
+          <span>MySQL</span>
+          <span>QR</span>
+          <span>Njoftime</span>
+          <span>Audit</span>
+        </div>
+      </div>
 
-            Object.keys(buttons).forEach(key => {
-                const btn = document.getElementById(buttons[key].id);
-                if (key === status) {
-                    btn.className = `status-btn active p-2.5 rounded-xl text-xs font-semibold border ${buttons[key].activeClass} transition flex items-center justify-center gap-1.5`;
-                } else {
-                    btn.className = 'status-btn p-2.5 rounded-xl text-xs font-semibold border border-slate-700 bg-slate-800/50 text-slate-400 hover:bg-slate-700/50 transition flex items-center justify-center gap-1.5';
-                }
-            });
-        }
+      <div class="auth-grid">
+      <div class="card">
+        <h2>Kyçja (Login)</h2>
+        <form id="login-form" class="form-stack">
+          <label>
+            Email
+            <input type="email" name="email" required placeholder="admin@shkolla.edu" />
+          </label>
+          <label>
+            Fjalëkalimi
+            <input type="password" name="password" required placeholder="••••••••" />
+          </label>
+          <button type="submit" class="btn btn-primary">Kyçu</button>
+        </form>
 
-        async function fetchAttendance() {
-            try {
-                const response = await fetch('/api/attendance');
-                if (!response.ok) throw new Error('Dështoi ngarkimi');
-                const data = await response.json();
-                renderTable(data);
-                updateStats(data);
-            } catch (err) {
-                console.log("Kujdes: API nuk u përgjigj me të dhëna automatike.");
-            }
-        }
+        <hr class="divider" />
+        <h3>Kyçja me QR Code</h3>
+        <div class="row-actions">
+          <button id="btn-qr-create" type="button" class="btn btn-secondary">Gjenero QR Login</button>
+          <button id="btn-qr-check" type="button" class="btn btn-secondary">Kontrollo Statusin QR</button>
+        </div>
+        <div id="qr-login-box" class="qr-box hidden">
+          <p><strong>Tokeni QR:</strong> <code id="qr-login-token"></code></p>
+          <p class="hint">Skadon: <span id="qr-login-expiry"></span></p>
+          <p id="qr-login-status" class="hint"></p>
+        </div>
+      </div>
 
-        function renderTable(data) {
-            const tbody = document.getElementById('attendanceTable');
-            tbody.innerHTML = '';
-            
-            if (data.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="4" class="text-center py-6 text-slate-500">Nuk ka të dhëna të regjistruara.</td></tr>`;
-                return;
-            }
+      <div class="card">
+        <h2>Regjistrimi i Ri (Signup)</h2>
+        <p class="hint">Llogaritë e reja krijohen me status <strong>pending</strong> derisa t'i aktivizojë administratori.</p>
+        <form id="signup-form" class="form-stack">
+          <label>
+            Emri i plotë
+            <input type="text" name="full_name" required placeholder="Emri Mbiemri" />
+          </label>
+          <label>
+            Email
+            <input type="email" name="email" required placeholder="perdoruesi@shkolla.edu" />
+          </label>
+          <label>
+            Fjalëkalimi (min. 6 karaktere)
+            <input type="password" name="password" minlength="6" required />
+          </label>
+          <label>
+            Roli i kërkuar
+            <select name="role">
+              <option value="student">Nxënës (student)</option>
+              <option value="parent">Prind (parent)</option>
+              <option value="teacher">Mësues (teacher)</option>
+            </select>
+          </label>
+          <button type="submit" class="btn btn-primary">Regjistrohu</button>
+        </form>
+      </div>
+      </div>
+    </section>
 
-            data.forEach((row, index) => {
-                let badgeClass = 'bg-slate-700 text-slate-300';
-                if (row.status === 'I pranishëm') badgeClass = 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20';
-                else if (row.status === 'Pa arsye') badgeClass = 'bg-rose-500/10 text-rose-400 border-rose-500/20';
-                else if (row.status === 'Me arsye') badgeClass = 'bg-blue-500/10 text-blue-400 border-blue-500/20';
-                else if (row.status === 'Vonesë') badgeClass = 'bg-amber-500/10 text-amber-400 border-amber-500/20';
+    <!-- PANELI KRYESOR PAS KYÇJES -->
+    <section id="app-section" class="hidden space-y">
+      <div class="dashboard-head">
+        <div>
+          <span class="eyebrow">PASQYRA AKTIVE</span>
+          <h2>Mirë se erdhët</h2>
+        </div>
+        <div class="live-indicator"><span></span> Sistemi aktiv</div>
+      </div>
 
-                tbody.innerHTML += `
-                    <tr class="hover:bg-slate-800/40 transition">
-                        <td class="py-3 px-4 font-mono text-xs text-slate-500">#${row.id || (index + 1)}</td>
-                        <td class="py-3 px-4 font-semibold text-white">${row.student_id}</td>
-                        <td class="py-3 px-4 text-slate-400">${row.date}</td>
-                        <td class="py-3 px-4">
-                            <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium border ${badgeClass}">
-                                ${row.status}
-                            </span>
-                        </td>
-                    </tr>
-                `;
-            });
-        }
+      <div class="report-actions card">
+        <div>
+          <span class="eyebrow">Raportet</span>
+          <h2 class="mt-16">Eksporto dhe analizo të dhënat</h2>
+        </div>
+        <div class="row-actions">
+          <button id="btn-report-pdf" type="button" class="btn btn-primary btn-sm role-admin-only">Raport PDF</button>
+          <a id="btn-report-grades" class="btn btn-secondary btn-sm role-admin-only" href="/api/admin/reports/grades.csv">Notat Excel/CSV</a>
+          <a id="btn-report-attendance" class="btn btn-secondary btn-sm role-admin-only" href="/api/admin/reports/attendance.csv">Prezenca Excel/CSV</a>
+        </div>
+      </div>
 
-        function updateStats(data) {
-            document.getElementById('stat-total').innerText = data.length;
-            document.getElementById('stat-present').innerText = data.filter(d => d.status === 'I pranishëm').length;
-            document.getElementById('stat-absent').innerText = data.filter(d => d.status === 'Pa arsye').length;
-            document.getElementById('stat-other').innerText = data.filter(d => d.status === 'Me arsye' || d.status === 'Vonesë').length;
-        }
+      <div class="stats-grid" aria-label="Statistikat e portalit">
+        <article class="stat-card stat-primary">
+          <span class="stat-label">Nxënës</span>
+          <strong id="stat-students">0</strong>
+        </article>
+        <article class="stat-card stat-blue">
+          <span class="stat-label">Klasa</span>
+          <strong id="stat-classes">0</strong>
+        </article>
+        <article class="stat-card stat-violet">
+          <span class="stat-label">Lëndë</span>
+          <strong id="stat-subjects">0</strong>
+        </article>
+        <article class="stat-card stat-green">
+          <span class="stat-label">Njoftime</span>
+          <strong id="stat-notifications">0</strong>
+        </article>
+        <article class="stat-card stat-average role-admin-only">
+          <span class="stat-label">Nota mesatare</span>
+          <strong id="stat-grade-average">-</strong>
+        </article>
+      </div>
 
-        document.getElementById('attendanceForm').addEventListener('submit', async (e) => {
-            e.preventDefault();
-            const student_id = document.getElementById('student_id').value;
-            const date = document.getElementById('date').value;
-            const status = document.getElementById('status').value;
+      <!-- NJOFTIMET E SISTEMIT -->
+      <div class="card">
+        <div class="row-between">
+          <h2>Njoftimet & Aktiviteti</h2>
+          <button id="btn-refresh-notifications" type="button" class="btn btn-secondary btn-sm">Rifresko Njoftimet</button>
+        </div>
+        <ul id="notifications-list" class="notif-list"></ul>
+      </div>
 
-            try {
-                const response = await fetch('/api/attendance', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ student_id, date, status })
-                });
+      <!-- VEPRIME TË PËRGJITHSHME QR -->
+      <div class="card">
+        <h2>Veprime të Shpejta me QR</h2>
+        <div class="grid-2">
+          <form id="qr-approve-form" class="form-stack">
+            <h3>Mirato Kyçjen me QR (nga sesioni aktiv)</h3>
+            <label>
+              Tokeni QR Login
+              <input type="text" name="qr_token" required placeholder="Ngjit tokenin QR..." />
+            </label>
+            <button type="submit" class="btn btn-secondary">Mirato Kyçjen QR</button>
+          </form>
 
-                if (response.ok) {
-                    document.getElementById('student_id').value = '';
-                    fetchAttendance();
-                } else {
-                    alert('Diçka shkoi gabim gjatë ruajtjes!');
-                }
-            } catch (err) {
-                alert('Gabim në lidhje me serverin!');
-            }
-        });
+          <form id="qr-checkin-form" class="form-stack role-student-only">
+            <h3>Regjistro Prezencën me QR (Nxënës)</h3>
+            <label>
+              Tokeni QR i Prezencës
+              <input type="text" name="qr_token" required placeholder="Ngjit tokenin e prezencës..." />
+            </label>
+            <button type="submit" class="btn btn-primary">Check-in Prezenca</button>
+          </form>
+        </div>
+      </div>
 
-        function filterTable() {
-            const input = document.getElementById('searchInput').value.toLowerCase();
-            const rows = document.querySelectorAll('#attendanceTable tr');
-            rows.forEach(row => {
-                const text = row.innerText.toLowerCase();
-                row.style.display = text.includes(input) ? '' : 'none';
-            });
-        }
+      <!-- PANELI I MËSUESIT / ADMINIT -->
+      <div id="staff-panel" class="card role-staff-only hidden">
+        <h2>Paneli i Mësuesit / Administratës</h2>
+        <div class="grid-2">
+          <form id="grade-form" class="form-stack">
+            <h3>Regjistro Notë</h3>
+            <label>
+              Nxënësi
+              <select name="student_id" id="grade-student-select" required></select>
+            </label>
+            <label>
+              Lënda
+              <select name="subject_id" id="grade-subject-select" required></select>
+            </label>
+            <label>
+              Nota (0 - 100)
+              <input type="number" name="grade_value" step="0.01" min="0" max="100" required />
+            </label>
+            <label>
+              Lloji
+              <input type="text" name="grade_type" value="exam" />
+            </label>
+            <label>
+              Koment
+              <input type="text" name="comment" placeholder="Opsional" />
+            </label>
+            <button type="submit" class="btn btn-primary">Ruaj Notën</button>
+          </form>
 
-        fetchAttendance();
-    </script>
+          <form id="attendance-session-form" class="form-stack">
+            <h3>Hap Sesion QR për Prezencë</h3>
+            <label>
+              Klasa
+              <select name="class_id" id="att-class-select" required></select>
+            </label>
+            <label>
+              Lënda (opsionale)
+              <select name="subject_id" id="att-subject-select">
+                <option value="">-- Pa lëndë specifike --</option>
+              </select>
+            </label>
+            <label>
+              Data e mësimit
+              <input type="date" name="lesson_date" id="att-date-input" required />
+            </label>
+            <label>
+              Kohëzgjatja (minuta)
+              <input type="number" name="ttl_minutes" value="15" min="1" max="120" />
+            </label>
+            <button type="submit" class="btn btn-secondary">Gjenero QR Prezence</button>
+            <div id="att-qr-result" class="qr-box hidden">
+              <p><strong>Tokeni i Prezencës:</strong> <code id="att-qr-token"></code></p>
+              <p class="hint">Skadon: <span id="att-qr-expiry"></span></p>
+            </div>
+          </form>
+
+          <form id="manual-attendance-form" class="form-stack">
+            <h3>Shëno Prezencën Manualisht</h3>
+            <label>
+              Nxënësi
+              <select name="student_id" id="att-manual-student-select" required></select>
+            </label>
+            <label>
+              Klasa
+              <select name="class_id" id="att-manual-class-select" required></select>
+            </label>
+            <label>
+              Data e mësimit
+              <input type="date" name="lesson_date" id="att-manual-date" required />
+            </label>
+            <label>
+              Statusi
+              <select name="status">
+                <option value="present">I pranishëm (present)</option>
+                <option value="late">Me vonesë (late)</option>
+                <option value="absent">Mungon (absent)</option>
+              </select>
+            </label>
+            <button type="submit" class="btn btn-primary">Ruaj Prezencën</button>
+          </form>
+
+          <form id="cancellation-form" class="form-stack">
+            <h3>Anulim / Ndryshim Ore</h3>
+            <label>
+              Klasa
+              <select name="class_id" id="cancel-class-select" required></select>
+            </label>
+            <label>
+              Lënda (opsionale)
+              <select name="subject_id" id="cancel-subject-select">
+                <option value="">-- Të gjitha --</option>
+              </select>
+            </label>
+            <label>
+              Data
+              <input type="date" name="event_date" required />
+            </label>
+            <label>
+              Statusi
+              <select name="status">
+                <option value="cancelled">Anuluar (cancelled)</option>
+                <option value="rescheduled">Riorganizuar (rescheduled)</option>
+              </select>
+            </label>
+            <label>
+              Arsyeja
+              <input type="text" name="reason" required placeholder="P.sh. Mungesë e mësuesit / seminar" />
+            </label>
+            <div class="grid-2">
+              <label>
+                Fillimi i ri
+                <input type="time" name="new_start_time" />
+              </label>
+              <label>
+                Mbarimi i ri
+                <input type="time" name="new_end_time" />
+              </label>
+            </div>
+            <button type="submit" class="btn btn-secondary">Ruaj Ndryshimin</button>
+          </form>
+
+          <form id="syllabus-form" class="form-stack">
+            <h3>Shto / Përditëso Planprogram</h3>
+            <label>
+              Lënda
+              <select name="subject_id" id="syl-subject-select" required></select>
+            </label>
+            <label>
+              Klasa (opsionale)
+              <select name="class_id" id="syl-class-select">
+                <option value="">-- Për të gjitha klasat --</option>
+              </select>
+            </label>
+            <label>
+              Viti akademik
+              <input type="text" name="academic_year" value="2026-2027" />
+            </label>
+            <label>
+              Titulli
+              <input type="text" name="title" required placeholder="P.sh. Semestri I - Bazat e Rrjetave" />
+            </label>
+            <label>
+              Përshkrimi / Temat
+              <textarea name="description" rows="3" placeholder="Përmbledhja e planprogramit..."></textarea>
+            </label>
+            <button type="submit" class="btn btn-primary">Ruaj Planprogramin</button>
+          </form>
+        </div>
+      </div>
+
+      <!-- PANELI I ADMINISTRATORIT -->
+      <div id="admin-panel" class="card role-admin-only hidden">
+        <h2>Paneli i Administratorit</h2>
+
+        <div class="grid-2">
+          <form id="admin-class-form" class="form-stack">
+            <h3>Krijo Klasë</h3>
+            <label>
+              Emri i klasës
+              <input type="text" name="name" required placeholder="P.sh. 10-A" />
+            </label>
+            <label>
+              Viti akademik
+              <input type="text" name="academic_year" required value="2026-2027" />
+            </label>
+            <button type="submit" class="btn btn-secondary">Shto klasën</button>
+          </form>
+
+          <form id="admin-subject-form" class="form-stack">
+            <h3>Krijo Lëndë</h3>
+            <label>
+              Kodi
+              <input type="text" name="code" required placeholder="P.sh. MAT" />
+            </label>
+            <label>
+              Emri i lëndës
+              <input type="text" name="subject_name" required placeholder="P.sh. Matematikë" />
+            </label>
+            <button type="submit" class="btn btn-secondary">Shto lëndën</button>
+          </form>
+
+          <form id="admin-student-form" class="form-stack">
+            <h3>Krijo Nxënës</h3>
+            <label>
+              Kodi i nxënësit
+              <input type="text" name="student_code" required placeholder="P.sh. NX-2026-001" />
+            </label>
+            <label>
+              Emri i plotë
+              <input type="text" name="full_name" required />
+            </label>
+            <label>
+              Klasa
+              <select name="class_id" id="admin-student-class-select">
+                <option value="">-- Pa klasë --</option>
+              </select>
+            </label>
+            <label>
+              ID e llogarisë së nxënësit
+              <input type="number" name="user_id" required min="1" />
+            </label>
+            <button type="submit" class="btn btn-primary">Shto nxënësin</button>
+          </form>
+
+          <form id="parent-link-form" class="form-stack">
+            <h3>Lidh Prindin me Nxënësin</h3>
+            <label>
+              ID e Prindit (users.id)
+              <input type="number" name="parent_user_id" required min="1" />
+            </label>
+            <label>
+              Nxënësi
+              <select name="student_id" id="link-student-select" required></select>
+            </label>
+            <label>
+              Marrëdhënia
+              <input type="text" name="relationship_type" value="parent" />
+            </label>
+            <button type="submit" class="btn btn-secondary">Lidh Prind–Nxënës</button>
+          </form>
+
+          <form id="calendar-event-form" class="form-stack">
+            <h3>Shto Ngjarje në Kalendarin Shkollor</h3>
+            <label>
+              Titulli
+              <input type="text" name="title" required placeholder="P.sh. Pushim dimëror / Provim" />
+            </label>
+            <label>
+              Lloji
+              <select name="event_type">
+                <option value="holiday">Festë (holiday)</option>
+                <option value="break">Pushim (break)</option>
+                <option value="exam">Provim (exam)</option>
+                <option value="announcement">Njoftim (announcement)</option>
+              </select>
+            </label>
+            <div class="grid-2">
+              <label>
+                Nga data
+                <input type="date" name="start_date" required />
+              </label>
+              <label>
+                Deri më
+                <input type="date" name="end_date" required />
+              </label>
+            </div>
+            <label>
+              Përshkrimi
+              <input type="text" name="description" placeholder="Opsional" />
+            </label>
+            <button type="submit" class="btn btn-primary">Shto në Kalendar</button>
+          </form>
+
+          <form id="schedule-form" class="form-stack">
+            <h3>Shto Orë në Orar</h3>
+            <label>
+              Klasa
+              <select name="class_id" id="schedule-class-select" required></select>
+            </label>
+            <label>
+              Lënda
+              <select name="subject_id" id="schedule-subject-select" required></select>
+            </label>
+            <label>
+              Mësuesi
+              <select name="teacher_user_id" id="schedule-teacher-select" required></select>
+            </label>
+            <label>
+              Dita
+              <select name="day_of_week" required>
+                <option value="Mon">E hënë</option>
+                <option value="Tue">E martë</option>
+                <option value="Wed">E mërkurë</option>
+                <option value="Thu">E enjte</option>
+                <option value="Fri">E premte</option>
+                <option value="Sat">E shtunë</option>
+              </select>
+            </label>
+            <div class="grid-2">
+              <label>
+                Fillon
+                <input type="time" name="start_time" required />
+              </label>
+              <label>
+                Përfundon
+                <input type="time" name="end_time" required />
+              </label>
+            </div>
+            <label>
+              Salla / Dhoma
+              <input type="text" name="room" placeholder="P.sh. Salla 12" />
+            </label>
+            <button type="submit" class="btn btn-primary">Shto orën</button>
+          </form>
+        </div>
+
+        <div class="management-grid mt-24">
+          <section>
+            <h3>Klasa</h3>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>ID</th><th>Emri</th><th>Viti</th><th>Veprimet</th></tr></thead>
+                <tbody id="admin-classes-tbody"></tbody>
+              </table>
+            </div>
+          </section>
+
+          <section>
+            <h3>Lëndët</h3>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>ID</th><th>Kodi</th><th>Lënda</th><th>Veprimet</th></tr></thead>
+                <tbody id="admin-subjects-tbody"></tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+
+        <h3 class="mt-24">Nxënësit</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>ID</th><th>Kodi</th><th>Emri</th><th>Klasa</th><th>Veprimet</th></tr></thead>
+            <tbody id="admin-students-tbody"></tbody>
+          </table>
+        </div>
+
+        <h3 class="mt-24">Orari i Orëve</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Dita</th><th>Ora</th><th>Klasa</th><th>Lënda</th><th>Mësuesi</th><th>Salla</th><th>Veprimi</th></tr></thead>
+            <tbody id="admin-schedules-tbody"></tbody>
+          </table>
+        </div>
+
+        <h3 class="mt-24 row-between">
+          <span>Menaxhimi i Përdoruesve</span>
+          <span id="pending-users-count" class="pending-count">0 në pritje</span>
+        </h3>
+        <div class="user-management-toolbar">
+          <label>
+            Kërko
+            <input type="search" id="admin-user-search" placeholder="Emri ose emaili..." />
+          </label>
+          <label>
+            Roli
+            <select id="admin-user-role-filter">
+              <option value="all">Të gjithë</option>
+              <option value="admin">Administrator</option>
+              <option value="teacher">Mësues</option>
+              <option value="student">Nxënës</option>
+              <option value="parent">Prind</option>
+            </select>
+          </label>
+          <label>
+            Statusi
+            <select id="admin-user-status-filter">
+              <option value="all">Të gjithë</option>
+              <option value="pending">Në pritje</option>
+              <option value="active">Aktivë</option>
+              <option value="suspended">Pezulluar</option>
+            </select>
+          </label>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Emri</th>
+                <th>Email</th>
+                <th>Roli</th>
+                <th>Statusi</th>
+                <th>Veprimi</th>
+              </tr>
+            </thead>
+            <tbody id="admin-users-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- NËNSHKRIMI ONLINE -->
+      <div class="card">
+        <h2>Nënshkrimi Online i Dokumenteve</h2>
+        <form id="signature-form" class="form-stack">
+          <div class="grid-2">
+            <label>
+              Nxënësi
+              <select name="student_id" id="sig-student-select" required></select>
+            </label>
+            <label>
+              Lloji i dokumentit
+              <select name="document_type">
+                <option value="consent">Pëlqim (consent)</option>
+                <option value="report">Raport / Vlerësim (report)</option>
+                <option value="absence_justification">Arsyetim mungese (absence_justification)</option>
+                <option value="other">Tjetër (other)</option>
+              </select>
+            </label>
+          </div>
+          <label>
+            Përmbledhja e dokumentit
+            <input type="text" name="summary_text" required placeholder="P.sh. Konfirmim i njoftimit të notave / ekskursionit" />
+          </label>
+          <label>
+            Nënshkrimi (Emri i plotë / Kod konfirmimi)
+            <input type="text" name="signature_data" required placeholder="Shkruani emrin tuaj si nënshkrim dixhital" />
+          </label>
+          <button type="submit" class="btn btn-primary">Nënshkruaj Online</button>
+        </form>
+
+        <h3 class="mt-24">Nënshkrimet e Regjistruara</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Koha</th>
+                <th>Nënshkruesi</th>
+                <th>Nxënësi</th>
+                <th>Lloji</th>
+                <th>Përmbledhja</th>
+                <th>Hash (SHA-256)</th>
+              </tr>
+            </thead>
+            <tbody id="signatures-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- PASQYRA AKADEMIKE (NOTAT, PREZENCA, ANULIMET, PLANPROGRAMET, KALENDARI) -->
+      <div class="card">
+        <div class="row-between">
+          <h2>Pasqyra Akademike & Kalendari</h2>
+          <button id="btn-refresh-overview" type="button" class="btn btn-secondary btn-sm">Rifresko</button>
+        </div>
+
+        <h3 class="mt-16">Notat</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Nxënësi</th>
+                <th>Lënda</th>
+                <th>Nota</th>
+                <th>Lloji</th>
+                <th>Koment</th>
+                <th>Data</th>
+              </tr>
+            </thead>
+            <tbody id="grades-tbody"></tbody>
+          </table>
+        </div>
+
+        <h3 class="mt-24">Regjistri i Prezencës</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Data</th>
+                <th>Nxënësi</th>
+                <th>Klasa</th>
+                <th>Statusi</th>
+                <th>Mënyra</th>
+              </tr>
+            </thead>
+            <tbody id="attendance-tbody"></tbody>
+          </table>
+        </div>
+
+        <h3 class="mt-24">Anulimet dhe Ndryshimet e Orarit</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Data</th>
+                <th>Klasa</th>
+                <th>Lënda</th>
+                <th>Statusi</th>
+                <th>Arsyeja</th>
+                <th>Orari i ri</th>
+              </tr>
+            </thead>
+            <tbody id="cancellations-tbody"></tbody>
+          </table>
+        </div>
+
+        <h3 class="mt-24">Planprogramet</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Lënda</th>
+                <th>Klasa</th>
+                <th>Viti</th>
+                <th>Titulli</th>
+                <th>Përshkrimi</th>
+              </tr>
+            </thead>
+            <tbody id="syllabi-tbody"></tbody>
+          </table>
+        </div>
+
+        <h3 class="mt-24">Kalendari Shkollor (Festa / Pushime / Provime)</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Titulli</th>
+                <th>Lloji</th>
+                <th>Nga</th>
+                <th>Deri</th>
+                <th>Përshkrimi</th>
+              </tr>
+            </thead>
+            <tbody id="calendar-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
 </body>
 </html>
