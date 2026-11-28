@@ -59,7 +59,7 @@ def get_db_connection():
         host=os.getenv("DB_HOST", "127.0.0.1"),
         port=int(os.getenv("DB_PORT", "3306")),
         user=os.getenv("DB_USER", "root"),
-        password=os.getenv("DB_PASSWORD", ""),
+        password=os.getenv("DB_PASSWORD", "Bytyqi.1"),
         database=os.getenv("DB_NAME", "school_management_db"),
     )
 
