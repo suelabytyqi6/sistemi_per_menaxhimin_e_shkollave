@@ -1038,33 +1038,4 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   initSession();
-
-  if ("serviceWorker" in navigator) {
-    navigator.serviceWorker.register("/sw.js").catch((error) => {
-      console.warn("PWA service worker nuk u regjistrua:", error);
-    });
-  }
-
-  let installPrompt = null;
-  const installButton = document.getElementById("pwa-install");
-
-  window.addEventListener("beforeinstallprompt", (event) => {
-    event.preventDefault();
-    installPrompt = event;
-    if (installButton) installButton.classList.remove("hidden");
-  });
-
-  if (installButton) {
-    installButton.addEventListener("click", async () => {
-      if (!installPrompt) return;
-      installPrompt.prompt();
-      await installPrompt.userChoice;
-      installPrompt = null;
-      installButton.classList.add("hidden");
-    });
-  }
-
-  window.addEventListener("appinstalled", () => {
-    if (installButton) installButton.classList.add("hidden");
-  });
 });

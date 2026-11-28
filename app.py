@@ -8,7 +8,7 @@ import os
 import secrets
 
 from dotenv import load_dotenv
-from flask import Flask, jsonify, render_template, request, session, Response, send_from_directory
+from flask import Flask, jsonify, render_template, request, session, Response
 from flask.json.provider import DefaultJSONProvider
 import mysql.connector
 from werkzeug.security import check_password_hash, generate_password_hash
@@ -263,13 +263,6 @@ def serialize_row(row: dict) -> dict:
 @app.get("/")
 def index():
     return render_template("index.html")
-
-
-@app.get("/sw.js")
-def service_worker():
-    response = send_from_directory(app.static_folder, "sw.js", mimetype="application/javascript")
-    response.headers["Cache-Control"] = "no-cache"
-    return response
 
 
 @app.get("/api/health/db")

@@ -3,14 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#3157d5" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-  <meta name="apple-mobile-web-app-title" content="School SMS" />
   <title>Sistemi i Menaxhimit të Shkollave</title>
-  <link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}" />
-  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='school-icon.svg') }}" />
-  <link rel="apple-touch-icon" href="{{ url_for('static', filename='school-icon.svg') }}" />
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
 </head>
 <body>
@@ -26,7 +19,6 @@
         <span class="theme-label">Navy</span>
       </button>
       <span id="user-badge" class="badge badge-muted">I paidentifikuar</span>
-      <button id="pwa-install" type="button" class="btn btn-primary btn-sm hidden">Instalo aplikacionin</button>
       <button id="btn-logout" type="button" class="btn btn-danger btn-sm hidden">Dil (Logout)</button>
     </div>
   </header>
