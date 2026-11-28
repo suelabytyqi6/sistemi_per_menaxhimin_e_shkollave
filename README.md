@@ -18,6 +18,12 @@ Në fazën e tretë sistemi u zgjerua me funksionalitete të avancuara. U implem
 
 Në këtë fazë u realizua edhe eksportimi i raporteve në CSV dhe PDF. Pjesa e sigurisë u përmirësua me hashimin e fjalëkalimeve, kontrollimin e qasjes sipas roleve dhe regjistrimin e veprimeve kryesore në audit log.
 
+### PWA për pajisje celulare
+
+Aplikacioni përfshin një PWA (Progressive Web App) dhe mund të hapet në një dritare të pavarur si aplikacion celular. Përdoruesi mund ta instalojë nga Chrome ose Safari, ndërsa ndërfaqja për celularët përfshin butona dhe tabela më të lehta për përdorim me prekje.
+
+PWA përmban manifest, ikonë aplikacioni, konfigurim standalone dhe service worker për cache të pamjeve kryesore. Të dhënat nga API-të nuk ruhen offline; për të funksionuar me të dhëna të freskëta, pajisja duhet të ketë lidhje me serverin.
+
 ## Punimet e realizuara
 
 ### Përdoruesit dhe autentikimi

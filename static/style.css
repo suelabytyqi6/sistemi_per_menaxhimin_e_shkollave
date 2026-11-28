@@ -631,8 +631,11 @@ tbody tr:hover td { background: #fafcff; }
 }
 
 @media (max-width: 680px) {
-  .topbar { position: static; }
-  .session-bar { width: 100%; justify-content: space-between; }
+  .topbar { position: static; flex-wrap: wrap; padding: 10px 12px; }
+  .brand { width: 100%; }
+  .session-bar { width: 100%; justify-content: flex-start; flex-wrap: wrap; gap: 8px; }
+  .session-bar .btn, .theme-toggle { min-height: 42px; }
+  .session-bar #pwa-install { flex: 1 1 auto; }
   .auth-grid { grid-template-columns: 1fr; }
   .auth-grid .card { min-height: auto; }
   .auth-hero { min-height: 280px; }
@@ -640,4 +643,8 @@ tbody tr:hover td { background: #fafcff; }
   .dashboard-head { align-items: flex-start; gap: 12px; }
   .container { margin-top: 16px; }
   .user-management-toolbar { grid-template-columns: 1fr; }
+  input, select, textarea, button { font-size: 16px; }
+  .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .table-wrap table { min-width: 680px; }
+  .card, .stat-card, .qr-box, .notif-item { border-radius: 12px; }
 }
