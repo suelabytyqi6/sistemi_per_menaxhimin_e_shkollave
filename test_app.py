@@ -238,6 +238,31 @@ class SchoolAppTestCase(unittest.TestCase):
             cursor.close()
             conn.close()
 
+    def test_notifications_signatures_and_invalid_schedule(self):
+        login = self.client.post("/api/auth/login", json={
+            "email": os.getenv("ADMIN_EMAIL", "admin@shkolla.edu"),
+            "password": os.getenv("ADMIN_PASSWORD", "Admin12345!"),
+        })
+        self.assertEqual(login.status_code, 200)
+
+        notifications = self.client.get("/api/notifications")
+        self.assertEqual(notifications.status_code, 200)
+        self.assertIn("notifications", notifications.get_json())
+
+        signatures = self.client.get("/api/signatures")
+        self.assertEqual(signatures.status_code, 200)
+        self.assertIn("signatures", signatures.get_json())
+
+        invalid_time = self.client.post("/api/admin/schedules", json={
+            "class_id": 1,
+            "subject_id": 1,
+            "teacher_user_id": 1,
+            "day_of_week": "Mon",
+            "start_time": "09:00",
+            "end_time": "08:00",
+        })
+        self.assertEqual(invalid_time.status_code, 400)
+
     def test_admin_schedule_create_conflict_and_delete(self):
         login = self.client.post("/api/auth/login", json={
             "email": os.getenv("ADMIN_EMAIL", "admin@shkolla.edu"),
@@ -344,6 +369,97 @@ class SchoolAppTestCase(unittest.TestCase):
             self.assertIsNone(cursor.fetchone())
         finally:
             cursor.execute("DELETE FROM users WHERE email = %s", (email,))
+            conn.commit()
+            cursor.close()
+            conn.close()
+
+    def test_homework_is_limited_to_student_class_and_can_be_submitted(self):
+        suffix = uuid.uuid4().hex[:8]
+        emails = [
+            f"homework-student-{suffix}@test.local",
+            f"homework-other-{suffix}@test.local",
+            f"homework-teacher-{suffix}@test.local",
+        ]
+        class_names = [f"HW-{suffix}-A", f"HW-{suffix}-B"]
+        assignment_ids = []
+        conn = get_db_connection()
+        cursor = conn.cursor(dictionary=True)
+        try:
+            cursor.execute(
+                """
+                INSERT INTO users (full_name, email, password_hash, role, status)
+                VALUES
+                  (%s, %s, 'not-used', 'student', 'active'),
+                  (%s, %s, 'not-used', 'student', 'active'),
+                  (%s, %s, 'not-used', 'teacher', 'active')
+                """,
+                ("Homework Student", emails[0], "Other Student", emails[1], "Homework Teacher", emails[2]),
+            )
+            conn.commit()
+            cursor.execute(
+                "SELECT id, email FROM users WHERE email IN (%s, %s, %s)",
+                tuple(emails),
+            )
+            user_ids = {row["email"]: row["id"] for row in cursor.fetchall()}
+
+            for class_name in class_names:
+                cursor.execute(
+                    "INSERT INTO classes (name, academic_year) VALUES (%s, '2026-2027')",
+                    (class_name,),
+                )
+            cursor.execute(
+                "SELECT id FROM classes WHERE name IN (%s, %s) ORDER BY id",
+                tuple(class_names),
+            )
+            class_ids = [row["id"] for row in cursor.fetchall()]
+            cursor.execute(
+                "INSERT INTO subjects (code, subject_name) VALUES (%s, %s)",
+                (f"HW-{suffix}", f"Homework Subject {suffix}"),
+            )
+            subject_id = cursor.lastrowid
+
+            for index, email in enumerate(emails[:2]):
+                cursor.execute(
+                    """
+                    INSERT INTO students (student_code, full_name, class_id, user_id)
+                    VALUES (%s, %s, %s, %s)
+                    """,
+                    (f"HW-{suffix}-{index}", f"Homework Student {index}", class_ids[index], user_ids[email]),
+                )
+
+            for index, class_id in enumerate(class_ids):
+                cursor.execute(
+                    """
+                    INSERT INTO homework_assignments
+                      (class_id, subject_id, teacher_user_id, title, due_date)
+                    VALUES (%s, %s, %s, %s, '2099-12-31')
+                    """,
+                    (class_id, subject_id, user_ids[emails[2]], f"Homework {suffix}-{index}"),
+                )
+                assignment_ids.append(cursor.lastrowid)
+            conn.commit()
+
+            with self.client.session_transaction() as session:
+                session["user_id"] = user_ids[emails[0]]
+
+            homework = self.client.get("/api/homework")
+            self.assertEqual(homework.status_code, 200)
+            assignments = homework.get_json()["assignments"]
+            self.assertEqual([item["title"] for item in assignments], [f"Homework {suffix}-0"])
+
+            submitted = self.client.post(
+                f"/api/homework/{assignment_ids[0]}/submit",
+                json={"submission_text": "My homework answer"},
+            )
+            self.assertEqual(submitted.status_code, 201)
+            self.assertEqual(submitted.get_json()["status"], "submitted")
+        finally:
+            for assignment_id in assignment_ids:
+                cursor.execute("DELETE FROM homework_assignments WHERE id = %s", (assignment_id,))
+            cursor.execute("DELETE FROM students WHERE student_code LIKE %s", (f"HW-{suffix}-%",))
+            cursor.execute("DELETE FROM subjects WHERE code = %s", (f"HW-{suffix}",))
+            cursor.execute("DELETE FROM classes WHERE name IN (%s, %s)", tuple(class_names))
+            cursor.execute("DELETE FROM users WHERE email IN (%s, %s, %s)", tuple(emails))
             conn.commit()
             cursor.close()
             conn.close()

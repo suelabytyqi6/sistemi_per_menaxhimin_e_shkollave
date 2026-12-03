@@ -67,6 +67,7 @@ Në këtë fazë u realizua edhe eksportimi i raporteve në CSV dhe PDF. Pjesa e
 - Eksportimi i notave në CSV
 - Eksportimi i prezencës në CSV
 - Gjenerimi i raporteve individuale dhe përmbledhëse në PDF
+- Paneli i ndarë sipas funksionit, me kërkim, numërim dhe renditje interaktive të rreshtave në tabela
 
 ## Rolet e sistemit
 

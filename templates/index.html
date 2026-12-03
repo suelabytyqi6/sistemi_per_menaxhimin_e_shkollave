@@ -108,7 +108,16 @@
         <div class="live-indicator"><span></span> Sistemi aktiv</div>
       </div>
 
-      <div class="report-actions card">
+      <nav class="dashboard-nav" aria-label="Navigimi i panelit">
+        <button type="button" class="dashboard-tab is-active" data-dashboard-target="overview" aria-pressed="true">Pasqyra</button>
+        <button type="button" class="dashboard-tab" data-dashboard-target="operations" aria-pressed="false">Veprimet</button>
+        <button type="button" class="dashboard-tab" data-dashboard-target="homework" aria-pressed="false">Detyrat</button>
+        <button type="button" class="dashboard-tab role-admin-only" data-dashboard-target="admin" aria-pressed="false">Administrimi</button>
+        <button type="button" class="dashboard-tab" data-dashboard-target="documents" aria-pressed="false">Dokumentet</button>
+        <button type="button" class="dashboard-tab" data-dashboard-target="academic" aria-pressed="false">Akademike</button>
+      </nav>
+
+      <div class="report-actions card" data-dashboard-page="overview">
         <div>
           <span class="eyebrow">Raportet</span>
           <h2 class="mt-16">Eksporto dhe analizo të dhënat</h2>
@@ -120,7 +129,7 @@
         </div>
       </div>
 
-      <div class="stats-grid" aria-label="Statistikat e portalit">
+      <div class="stats-grid" aria-label="Statistikat e portalit" data-dashboard-page="overview">
         <article class="stat-card stat-primary">
           <span class="stat-label">Nxënës</span>
           <strong id="stat-students">0</strong>
@@ -144,7 +153,7 @@
       </div>
 
       <!-- NJOFTIMET E SISTEMIT -->
-      <div class="card">
+      <div class="card" data-dashboard-page="overview">
         <div class="row-between">
           <h2>Njoftimet & Aktiviteti</h2>
           <button id="btn-refresh-notifications" type="button" class="btn btn-secondary btn-sm">Rifresko Njoftimet</button>
@@ -153,7 +162,7 @@
       </div>
 
       <!-- VEPRIME TË PËRGJITHSHME QR -->
-      <div class="card">
+      <div class="card" data-dashboard-page="operations">
         <h2>Veprime të Shpejta me QR</h2>
         <div class="grid-2">
           <form id="qr-approve-form" class="form-stack">
@@ -177,7 +186,7 @@
       </div>
 
       <!-- PANELI I MËSUESIT / ADMINIT -->
-      <div id="staff-panel" class="card role-staff-only hidden">
+      <div id="staff-panel" class="card role-staff-only hidden" data-dashboard-page="operations">
         <h2>Paneli i Mësuesit / Administratës</h2>
         <div class="grid-2">
           <form id="grade-form" class="form-stack">
@@ -326,8 +335,78 @@
         </div>
       </div>
 
+      <div class="card" data-dashboard-page="homework">
+        <div class="row-between">
+          <div>
+            <h2>Detyrat e Shtëpisë</h2>
+            <p class="hint">Publikoni detyra, dorëzoni punimet dhe përcillni vlerësimet në një vend.</p>
+          </div>
+          <button id="btn-refresh-homework" type="button" class="btn btn-secondary btn-sm">Rifresko</button>
+        </div>
+
+        <form id="homework-form" class="grid-2 role-staff-only">
+          <label>
+            Klasa
+            <select name="class_id" id="homework-class-select" required></select>
+          </label>
+          <label>
+            Lënda
+            <select name="subject_id" id="homework-subject-select" required></select>
+          </label>
+          <label>
+            Titulli
+            <input type="text" name="title" required maxlength="180" />
+          </label>
+          <label>
+            Afati
+            <input type="date" name="due_date" id="homework-due-date" required />
+          </label>
+          <label class="homework-description">
+            Përshkrimi
+            <textarea name="description" rows="3"></textarea>
+          </label>
+          <button type="submit" class="btn btn-primary">Publiko detyrën</button>
+        </form>
+
+        <form id="homework-submit-form" class="grid-2 role-student-only">
+          <label>
+            Detyra
+            <select name="assignment_id" id="homework-assignment-select" required></select>
+          </label>
+          <label>
+            Link (opsional)
+            <input type="url" name="submission_url" placeholder="https://..." />
+          </label>
+          <label class="homework-description">
+            Përgjigjja
+            <textarea name="submission_text" rows="3" placeholder="Shkruani përgjigjen..."></textarea>
+          </label>
+          <button type="submit" class="btn btn-primary">Dorëzo punimin</button>
+        </form>
+
+        <h3 class="mt-24">Detyrat e publikuara</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Afati</th><th>Klasa</th><th>Lënda</th><th>Titulli</th><th>Mësuesi</th><th>Përshkrimi</th></tr>
+            </thead>
+            <tbody id="homework-assignments-tbody"></tbody>
+          </table>
+        </div>
+
+        <h3 class="mt-24">Dorëzimet dhe vlerësimet</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Detyra</th><th>Nxënësi</th><th>Dorëzuar</th><th>Statusi</th><th>Pikët</th><th>Përshtypja / Veprimi</th></tr>
+            </thead>
+            <tbody id="homework-submissions-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
       <!-- PANELI I ADMINISTRATORIT -->
-      <div id="admin-panel" class="card role-admin-only hidden">
+      <div id="admin-panel" class="card role-admin-only hidden" data-dashboard-page="admin">
         <h2>Paneli i Administratorit</h2>
 
         <div class="grid-2">
@@ -375,7 +454,7 @@
             </label>
             <label>
               ID e llogarisë së nxënësit
-              <input type="number" name="user_id" required min="1" />
+              <select name="user_id" id="admin-student-user-select" required></select>
             </label>
             <button type="submit" class="btn btn-primary">Shto nxënësin</button>
           </form>
@@ -384,7 +463,7 @@
             <h3>Lidh Prindin me Nxënësin</h3>
             <label>
               ID e Prindit (users.id)
-              <input type="number" name="parent_user_id" required min="1" />
+              <select name="parent_user_id" id="parent-user-select" required></select>
             </label>
             <label>
               Nxënësi
@@ -473,91 +552,97 @@
         </div>
 
         <div class="management-grid mt-24">
-          <section>
-            <h3>Klasa</h3>
+          <details class="table-section" open>
+            <summary>Klasa</summary>
             <div class="table-wrap">
               <table>
                 <thead><tr><th>ID</th><th>Emri</th><th>Viti</th><th>Veprimet</th></tr></thead>
                 <tbody id="admin-classes-tbody"></tbody>
               </table>
             </div>
-          </section>
+          </details>
 
-          <section>
-            <h3>Lëndët</h3>
+          <details class="table-section" open>
+            <summary>Lëndët</summary>
             <div class="table-wrap">
               <table>
                 <thead><tr><th>ID</th><th>Kodi</th><th>Lënda</th><th>Veprimet</th></tr></thead>
                 <tbody id="admin-subjects-tbody"></tbody>
               </table>
             </div>
-          </section>
+          </details>
         </div>
 
-        <h3 class="mt-24">Nxënësit</h3>
-        <div class="table-wrap">
-          <table>
-            <thead><tr><th>ID</th><th>Kodi</th><th>Emri</th><th>Klasa</th><th>Veprimet</th></tr></thead>
-            <tbody id="admin-students-tbody"></tbody>
-          </table>
-        </div>
+        <details class="table-section mt-24">
+          <summary>Nxënësit</summary>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>ID</th><th>Kodi</th><th>Emri</th><th>Klasa</th><th>Veprimet</th></tr></thead>
+              <tbody id="admin-students-tbody"></tbody>
+            </table>
+          </div>
+        </details>
 
-        <h3 class="mt-24">Orari i Orëve</h3>
-        <div class="table-wrap">
-          <table>
-            <thead><tr><th>Dita</th><th>Ora</th><th>Klasa</th><th>Lënda</th><th>Mësuesi</th><th>Salla</th><th>Veprimi</th></tr></thead>
-            <tbody id="admin-schedules-tbody"></tbody>
-          </table>
-        </div>
+        <details class="table-section mt-24">
+          <summary>Orari i Orëve</summary>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Dita</th><th>Ora</th><th>Klasa</th><th>Lënda</th><th>Mësuesi</th><th>Salla</th><th>Veprimi</th></tr></thead>
+              <tbody id="admin-schedules-tbody"></tbody>
+            </table>
+          </div>
+        </details>
 
-        <h3 class="mt-24 row-between">
-          <span>Menaxhimi i Përdoruesve</span>
-          <span id="pending-users-count" class="pending-count">0 në pritje</span>
-        </h3>
-        <div class="user-management-toolbar">
-          <label>
-            Kërko
-            <input type="search" id="admin-user-search" placeholder="Emri ose emaili..." />
-          </label>
-          <label>
-            Roli
-            <select id="admin-user-role-filter">
-              <option value="all">Të gjithë</option>
-              <option value="admin">Administrator</option>
-              <option value="teacher">Mësues</option>
-              <option value="student">Nxënës</option>
-              <option value="parent">Prind</option>
-            </select>
-          </label>
-          <label>
-            Statusi
-            <select id="admin-user-status-filter">
-              <option value="all">Të gjithë</option>
-              <option value="pending">Në pritje</option>
-              <option value="active">Aktivë</option>
-              <option value="suspended">Pezulluar</option>
-            </select>
-          </label>
-        </div>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>ID</th>
-                <th>Emri</th>
-                <th>Email</th>
-                <th>Roli</th>
-                <th>Statusi</th>
-                <th>Veprimi</th>
-              </tr>
-            </thead>
-            <tbody id="admin-users-tbody"></tbody>
-          </table>
-        </div>
+        <details class="table-section mt-24">
+          <summary class="row-between">
+            <span>Menaxhimi i Përdoruesve</span>
+            <span id="pending-users-count" class="pending-count">0 në pritje</span>
+          </summary>
+          <div class="user-management-toolbar">
+            <label>
+              Kërko
+              <input type="search" id="admin-user-search" placeholder="Emri ose emaili..." />
+            </label>
+            <label>
+              Roli
+              <select id="admin-user-role-filter">
+                <option value="all">Të gjithë</option>
+                <option value="admin">Administrator</option>
+                <option value="teacher">Mësues</option>
+                <option value="student">Nxënës</option>
+                <option value="parent">Prind</option>
+              </select>
+            </label>
+            <label>
+              Statusi
+              <select id="admin-user-status-filter">
+                <option value="all">Të gjithë</option>
+                <option value="pending">Në pritje</option>
+                <option value="active">Aktivë</option>
+                <option value="suspended">Pezulluar</option>
+              </select>
+            </label>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Emri</th>
+                  <th>Email</th>
+                  <th>Roli</th>
+                  <th>Statusi</th>
+                  <th>Veprimi</th>
+                </tr>
+              </thead>
+              <tbody id="admin-users-tbody"></tbody>
+            </table>
+          </div>
+        </details>
       </div>
 
       <!-- NËNSHKRIMI ONLINE -->
-      <div class="card">
+      <div class="card" data-dashboard-page="documents">
         <h2>Nënshkrimi Online i Dokumenteve</h2>
         <form id="signature-form" class="form-stack">
           <div class="grid-2">
@@ -586,112 +671,124 @@
           <button type="submit" class="btn btn-primary">Nënshkruaj Online</button>
         </form>
 
-        <h3 class="mt-24">Nënshkrimet e Regjistruara</h3>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Koha</th>
-                <th>Nënshkruesi</th>
-                <th>Nxënësi</th>
-                <th>Lloji</th>
-                <th>Përmbledhja</th>
-                <th>Hash (SHA-256)</th>
-              </tr>
-            </thead>
-            <tbody id="signatures-tbody"></tbody>
-          </table>
-        </div>
+        <details class="table-section mt-24">
+          <summary>Nënshkrimet e Regjistruara</summary>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Koha</th>
+                  <th>Nënshkruesi</th>
+                  <th>Nxënësi</th>
+                  <th>Lloji</th>
+                  <th>Përmbledhja</th>
+                  <th>Hash (SHA-256)</th>
+                </tr>
+              </thead>
+              <tbody id="signatures-tbody"></tbody>
+            </table>
+          </div>
+        </details>
       </div>
 
       <!-- PASQYRA AKADEMIKE (NOTAT, PREZENCA, ANULIMET, PLANPROGRAMET, KALENDARI) -->
-      <div class="card">
+      <div class="card" data-dashboard-page="academic">
         <div class="row-between">
           <h2>Pasqyra Akademike & Kalendari</h2>
           <button id="btn-refresh-overview" type="button" class="btn btn-secondary btn-sm">Rifresko</button>
         </div>
 
-        <h3 class="mt-16">Notat</h3>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Nxënësi</th>
-                <th>Lënda</th>
-                <th>Nota</th>
-                <th>Lloji</th>
-                <th>Koment</th>
-                <th>Data</th>
-              </tr>
-            </thead>
-            <tbody id="grades-tbody"></tbody>
-          </table>
-        </div>
+        <details class="table-section mt-16" open>
+          <summary>Notat</summary>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Nxënësi</th>
+                  <th>Lënda</th>
+                  <th>Nota</th>
+                  <th>Lloji</th>
+                  <th>Koment</th>
+                  <th>Data</th>
+                </tr>
+              </thead>
+              <tbody id="grades-tbody"></tbody>
+            </table>
+          </div>
+        </details>
 
-        <h3 class="mt-24">Regjistri i Prezencës</h3>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Data</th>
-                <th>Nxënësi</th>
-                <th>Klasa</th>
-                <th>Statusi</th>
-                <th>Mënyra</th>
-              </tr>
-            </thead>
-            <tbody id="attendance-tbody"></tbody>
-          </table>
-        </div>
+        <details class="table-section mt-24">
+          <summary>Regjistri i Prezencës</summary>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Data</th>
+                  <th>Nxënësi</th>
+                  <th>Klasa</th>
+                  <th>Statusi</th>
+                  <th>Mënyra</th>
+                </tr>
+              </thead>
+              <tbody id="attendance-tbody"></tbody>
+            </table>
+          </div>
+        </details>
 
-        <h3 class="mt-24">Anulimet dhe Ndryshimet e Orarit</h3>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Data</th>
-                <th>Klasa</th>
-                <th>Lënda</th>
-                <th>Statusi</th>
-                <th>Arsyeja</th>
-                <th>Orari i ri</th>
-              </tr>
-            </thead>
-            <tbody id="cancellations-tbody"></tbody>
-          </table>
-        </div>
+        <details class="table-section mt-24">
+          <summary>Anulimet dhe Ndryshimet e Orarit</summary>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Data</th>
+                  <th>Klasa</th>
+                  <th>Lënda</th>
+                  <th>Statusi</th>
+                  <th>Arsyeja</th>
+                  <th>Orari i ri</th>
+                </tr>
+              </thead>
+              <tbody id="cancellations-tbody"></tbody>
+            </table>
+          </div>
+        </details>
 
-        <h3 class="mt-24">Planprogramet</h3>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Lënda</th>
-                <th>Klasa</th>
-                <th>Viti</th>
-                <th>Titulli</th>
-                <th>Përshkrimi</th>
-              </tr>
-            </thead>
-            <tbody id="syllabi-tbody"></tbody>
-          </table>
-        </div>
+        <details class="table-section mt-24">
+          <summary>Planprogramet</summary>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Lënda</th>
+                  <th>Klasa</th>
+                  <th>Viti</th>
+                  <th>Titulli</th>
+                  <th>Përshkrimi</th>
+                </tr>
+              </thead>
+              <tbody id="syllabi-tbody"></tbody>
+            </table>
+          </div>
+        </details>
 
-        <h3 class="mt-24">Kalendari Shkollor (Festa / Pushime / Provime)</h3>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Titulli</th>
-                <th>Lloji</th>
-                <th>Nga</th>
-                <th>Deri</th>
-                <th>Përshkrimi</th>
-              </tr>
-            </thead>
-            <tbody id="calendar-tbody"></tbody>
-          </table>
-        </div>
+        <details class="table-section mt-24">
+          <summary>Kalendari Shkollor (Festa / Pushime / Provime)</summary>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Titulli</th>
+                  <th>Lloji</th>
+                  <th>Nga</th>
+                  <th>Deri</th>
+                  <th>Përshkrimi</th>
+                </tr>
+              </thead>
+              <tbody id="calendar-tbody"></tbody>
+            </table>
+          </div>
+        </details>
       </div>
     </section>
   </main>

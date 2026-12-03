@@ -12,6 +12,16 @@ function hideAlert() {
   document.getElementById("alert-box").classList.add("hidden");
 }
 
+function escapeHtml(value) {
+  return String(value ?? "").replace(/[&<>"']/g, (character) => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;",
+  })[character]);
+}
+
 async function apiFetch(url, options = {}) {
   const opts = {
     credentials: "same-origin",
@@ -35,11 +45,16 @@ function updateRoleVisibility(user) {
   const staffPanel = document.getElementById("staff-panel");
   const adminPanel = document.getElementById("admin-panel");
   const studentOnlyEls = document.querySelectorAll(".role-student-only");
+  const staffOnlyEls = document.querySelectorAll(".role-staff-only");
+  const adminOnlyEls = document.querySelectorAll(".role-admin-only");
 
   if (!user) {
+    setActiveDashboardPage("overview");
     authSection.classList.remove("hidden");
     appSection.classList.add("hidden");
     logoutBtn.classList.add("hidden");
+    staffOnlyEls.forEach((el) => el.classList.add("hidden"));
+    adminOnlyEls.forEach((el) => el.classList.add("hidden"));
     badge.textContent = "I paidentifikuar";
     badge.className = "badge badge-muted";
     return;
@@ -58,6 +73,9 @@ function updateRoleVisibility(user) {
   staffPanel.classList.toggle("hidden", !(isAdmin || isTeacher));
   adminPanel.classList.toggle("hidden", !isAdmin);
   studentOnlyEls.forEach((el) => el.classList.toggle("hidden", !isStudent));
+  staffOnlyEls.forEach((el) => el.classList.toggle("hidden", !(isAdmin || isTeacher)));
+  adminOnlyEls.forEach((el) => el.classList.toggle("hidden", !isAdmin));
+  setActiveDashboardPage("overview");
 }
 
 function populateSelect(selectEl, items, valueKey, labelBuilder, includeBlankLabel = null) {
@@ -143,6 +161,18 @@ function renderPortalOverview(data) {
     classes,
     "id",
     (c) => `${c.name} (${c.academic_year})`
+  );
+  populateSelect(
+    document.getElementById("homework-class-select"),
+    classes,
+    "id",
+    (c) => `${c.name} (${c.academic_year})`
+  );
+  populateSelect(
+    document.getElementById("homework-subject-select"),
+    subjects,
+    "id",
+    (sub) => `${sub.subject_name} (${sub.code})`
   );
   populateSelect(
     document.getElementById("att-manual-class-select"),
@@ -270,6 +300,116 @@ function renderPortalOverview(data) {
       .join("") || `<tr><td colspan="5">Nuk ka ngjarje në kalendar.</td></tr>`;
 }
 
+function setActiveDashboardPage(pageName) {
+  const tabs = Array.from(document.querySelectorAll("[data-dashboard-target]"));
+  const pages = Array.from(document.querySelectorAll("[data-dashboard-page]"));
+  let activeTab = tabs.find((tab) => tab.dataset.dashboardTarget === pageName);
+  if (!activeTab || activeTab.classList.contains("hidden")) {
+    pageName = "overview";
+    activeTab = tabs.find((tab) => tab.dataset.dashboardTarget === pageName);
+  }
+  if (!activeTab) return;
+
+  tabs.forEach((tab) => {
+    const isActive = tab === activeTab;
+    tab.classList.toggle("is-active", isActive);
+    tab.setAttribute("aria-pressed", String(isActive));
+  });
+  pages.forEach((page) => {
+    page.classList.toggle("dashboard-page-inactive", page.dataset.dashboardPage !== pageName);
+  });
+}
+
+function initializeDashboardNavigation() {
+  document.querySelectorAll("[data-dashboard-target]").forEach((tab) => {
+    tab.addEventListener("click", () => setActiveDashboardPage(tab.dataset.dashboardTarget));
+  });
+  setActiveDashboardPage("overview");
+}
+
+function initializeTableSearch() {
+  const collator = new Intl.Collator("sq", { numeric: true, sensitivity: "base" });
+
+  document.querySelectorAll(".table-wrap").forEach((wrapper) => {
+    const table = wrapper.querySelector("table");
+    const tbody = table?.tBodies[0];
+    if (!table || !tbody || wrapper.dataset.searchReady) return;
+    wrapper.dataset.searchReady = "true";
+
+    if (tbody.id !== "admin-users-tbody") {
+      const toolbar = document.createElement("div");
+      toolbar.className = "table-toolbar";
+
+      const search = document.createElement("input");
+      search.type = "search";
+      search.className = "table-search";
+      search.placeholder = "Kërko në tabelë...";
+      search.setAttribute("aria-label", "Kërko në këtë tabelë");
+
+      const count = document.createElement("span");
+      count.className = "table-row-count";
+      count.setAttribute("aria-live", "polite");
+
+      toolbar.append(search, count);
+      wrapper.parentNode.insertBefore(toolbar, wrapper);
+
+      function filterRows() {
+        const query = search.value.trim().toLocaleLowerCase("sq");
+        const rows = Array.from(tbody.rows);
+        let total = 0;
+        let visible = 0;
+
+        rows.forEach((row) => {
+          if (row.querySelector("td[colspan]")) {
+            row.hidden = Boolean(query);
+            return;
+          }
+
+          total += 1;
+          const matches = !query || row.textContent.toLocaleLowerCase("sq").includes(query);
+          row.hidden = !matches;
+          if (matches) visible += 1;
+        });
+
+        count.textContent = query ? `${visible} nga ${total} rreshta` : `${total} rreshta`;
+      }
+
+      search.addEventListener("input", filterRows);
+      new MutationObserver(filterRows).observe(tbody, { childList: true });
+      filterRows();
+    }
+
+    table.querySelectorAll("thead th").forEach((header, columnIndex) => {
+      header.classList.add("sortable-header");
+      header.tabIndex = 0;
+      header.setAttribute("aria-sort", "none");
+
+      function sortRows() {
+        const descending = header.getAttribute("aria-sort") === "ascending";
+        table.querySelectorAll("thead th").forEach((item) => item.setAttribute("aria-sort", "none"));
+        header.setAttribute("aria-sort", descending ? "descending" : "ascending");
+
+        const rows = Array.from(tbody.rows).filter((row) => !row.querySelector("td[colspan]"));
+        rows.sort((left, right) => {
+          const leftText = left.cells[columnIndex]?.textContent.trim() || "";
+          const rightText = right.cells[columnIndex]?.textContent.trim() || "";
+          const order = collator.compare(leftText, rightText);
+          return descending ? -order : order;
+        });
+        tbody.append(...rows);
+      }
+
+      header.addEventListener("click", sortRows);
+      header.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          sortRows();
+        }
+      });
+    });
+  });
+}
+
 async function loadNotifications() {
   if (!currentUser) return;
   const data = await apiFetch("/api/notifications");
@@ -289,6 +429,55 @@ async function loadNotifications() {
       </li>`
     )
     .join("");
+}
+
+async function loadHomework() {
+  if (!currentUser) return;
+  const data = await apiFetch("/api/homework");
+  const assignments = data.assignments || [];
+  const submissions = data.submissions || [];
+  const assignmentsTbody = document.getElementById("homework-assignments-tbody");
+  const submissionsTbody = document.getElementById("homework-submissions-tbody");
+  const assignmentSelect = document.getElementById("homework-assignment-select");
+
+  assignmentsTbody.innerHTML = assignments.map((assignment) => `
+    <tr>
+      <td>${escapeHtml(assignment.due_date)}</td>
+      <td>${escapeHtml(assignment.class_name)}</td>
+      <td>${escapeHtml(assignment.subject_name)}</td>
+      <td><strong>${escapeHtml(assignment.title)}</strong></td>
+      <td>${escapeHtml(assignment.teacher_name || "-")}</td>
+      <td>${escapeHtml(assignment.description || "-")}</td>
+    </tr>
+  `).join("") || `<tr><td colspan="6">Nuk ka detyra të publikuara.</td></tr>`;
+
+  populateSelect(
+    assignmentSelect,
+    assignments,
+    "id",
+    (assignment) => `${assignment.title} — ${assignment.class_name} (${assignment.due_date})`,
+    "-- Zgjidhni detyrën --"
+  );
+
+  const canGrade = ["admin", "teacher"].includes(currentUser.role);
+  submissionsTbody.innerHTML = submissions.map((submission) => {
+    const gradeControls = canGrade
+      ? `<div class="submission-grade">
+          <input type="number" min="0" max="100" step="0.01" value="${escapeHtml(submission.score ?? "")}" data-submission-score="${submission.id}" aria-label="Pikët">
+          <input type="text" value="${escapeHtml(submission.teacher_feedback || "")}" data-submission-feedback="${submission.id}" aria-label="Përshtypja e mësuesit" placeholder="Përshtypja">
+          <button type="button" class="btn btn-primary btn-sm" data-grade-submission="${submission.id}">Ruaj</button>
+        </div>`
+      : escapeHtml(submission.teacher_feedback || "-");
+    return `
+      <tr>
+        <td>${escapeHtml(submission.assignment_title)}</td>
+        <td>${escapeHtml(submission.student_name)}</td>
+        <td>${escapeHtml(submission.submitted_at)}</td>
+        <td>${escapeHtml(submission.status)}</td>
+        <td>${escapeHtml(submission.score ?? "-")}</td>
+        <td>${gradeControls}</td>
+      </tr>`;
+  }).join("") || `<tr><td colspan="6">Nuk ka dorëzime për t'u shfaqur.</td></tr>`;
 }
 
 async function loadSignatures() {
@@ -315,7 +504,23 @@ async function loadAdminData() {
 
   const usersResp = await apiFetch("/api/admin/users");
   const overview = await apiFetch("/api/portal/overview");
+  const activeStudents = (usersResp.users || []).filter((u) => u.role === "student" && u.status === "active");
+  const activeParents = (usersResp.users || []).filter((u) => u.role === "parent" && u.status === "active");
   const teachers = (usersResp.users || []).filter((u) => u.role === "teacher" && u.status === "active");
+  populateSelect(
+    document.getElementById("admin-student-user-select"),
+    activeStudents,
+    "id",
+    (student) => `${student.full_name} (${student.email})`,
+    "-- Zgjidhni llogarinë e nxënësit --"
+  );
+  populateSelect(
+    document.getElementById("parent-user-select"),
+    activeParents,
+    "id",
+    (parent) => `${parent.full_name} (${parent.email})`,
+    "-- Zgjidhni llogarinë e prindit --"
+  );
   populateSelect(
     document.getElementById("schedule-teacher-select"),
     teachers,
@@ -604,6 +809,7 @@ async function refreshAll() {
   if (!currentUser) return;
   const overview = await apiFetch("/api/portal/overview");
   renderPortalOverview(overview);
+  await loadHomework();
   if (currentUser.role === "admin") {
     const summary = await apiFetch("/api/admin/reports/summary");
     const gradeStat = document.getElementById("stat-grade-average");
@@ -630,9 +836,13 @@ async function initSession() {
 }
 
 document.addEventListener("DOMContentLoaded", () => {
+  initializeDashboardNavigation();
+  initializeTableSearch();
+
   const todayStr = new Date().toISOString().slice(0, 10);
   const attDateInput = document.getElementById("att-date-input");
   const attManualDate = document.getElementById("att-manual-date");
+  const homeworkDueDate = document.getElementById("homework-due-date");
   const themeToggle = document.getElementById("theme-toggle");
   const savedTheme = localStorage.getItem("school-theme");
   const preferredTheme = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
@@ -656,6 +866,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   if (attDateInput) attDateInput.value = todayStr;
   if (attManualDate) attManualDate.value = todayStr;
+  if (homeworkDueDate) homeworkDueDate.value = todayStr;
 
   document.getElementById("btn-report-pdf").addEventListener("click", () => {
     window.open("/api/admin/reports/summary.pdf", "_blank", "noopener");
@@ -1005,6 +1216,72 @@ document.addEventListener("DOMContentLoaded", () => {
       e.target.reset();
       showAlert(data.message);
       await refreshAll();
+    } catch (err) {
+      showAlert(err.message, true);
+    }
+  });
+
+  document.getElementById("homework-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    try {
+      hideAlert();
+      const payload = Object.fromEntries(new FormData(e.target).entries());
+      const data = await apiFetch("/api/homework", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      });
+      e.target.reset();
+      if (homeworkDueDate) homeworkDueDate.value = todayStr;
+      showAlert(data.message);
+      await refreshAll();
+    } catch (err) {
+      showAlert(err.message, true);
+    }
+  });
+
+  document.getElementById("homework-submit-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    try {
+      hideAlert();
+      const payload = Object.fromEntries(new FormData(e.target).entries());
+      const assignmentId = payload.assignment_id;
+      delete payload.assignment_id;
+      const data = await apiFetch(`/api/homework/${assignmentId}/submit`, {
+        method: "POST",
+        body: JSON.stringify(payload),
+      });
+      e.target.reset();
+      showAlert(data.message);
+      await refreshAll();
+    } catch (err) {
+      showAlert(err.message, true);
+    }
+  });
+
+  document.getElementById("homework-submissions-tbody").addEventListener("click", async (event) => {
+    const button = event.target.closest("[data-grade-submission]");
+    if (!button) return;
+
+    const submissionId = button.dataset.gradeSubmission;
+    const score = document.querySelector(`[data-submission-score="${submissionId}"]`)?.value;
+    const teacherFeedback = document.querySelector(`[data-submission-feedback="${submissionId}"]`)?.value;
+    try {
+      hideAlert();
+      const data = await apiFetch(`/api/homework/submissions/${submissionId}/grade`, {
+        method: "PATCH",
+        body: JSON.stringify({ score, teacher_feedback: teacherFeedback }),
+      });
+      showAlert(data.message);
+      await refreshAll();
+    } catch (err) {
+      showAlert(err.message, true);
+    }
+  });
+
+  document.getElementById("btn-refresh-homework").addEventListener("click", async () => {
+    try {
+      await loadHomework();
+      showAlert("Detyrat u rifreskuan.");
     } catch (err) {
       showAlert(err.message, true);
     }

@@ -386,6 +386,49 @@ input:focus, select:focus, textarea:focus {
   box-shadow: 0 0 0 4px rgba(99, 230, 190, 0.12);
 }
 
+.dashboard-nav {
+  position: sticky;
+  top: 72px;
+  z-index: 10;
+  display: flex;
+  gap: 7px;
+  overflow-x: auto;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.dashboard-tab {
+  flex: 0 0 auto;
+  min-height: 38px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  padding: 8px 14px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.84rem;
+  font-weight: 800;
+}
+
+.dashboard-tab:hover {
+  background: var(--surface-soft);
+  color: var(--text);
+}
+
+.dashboard-tab.is-active {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: #fff;
+}
+
+.dashboard-page-inactive {
+  display: none !important;
+}
+
 .stats-grid {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -454,6 +497,52 @@ input:focus, select:focus, textarea:focus {
 .notif-meta { font-size: 0.74rem; color: var(--muted); margin-top: 4px; }
 .table-wrap { overflow-x: auto; border-radius: 8px; border: 1px solid var(--border); }
 
+.table-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 12px 0 6px;
+}
+
+.table-search {
+  max-width: 360px;
+  min-height: 38px;
+  background: var(--surface);
+}
+
+.table-row-count {
+  flex: 0 0 auto;
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.table-section {
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-soft);
+}
+
+.table-section > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--text);
+  cursor: pointer;
+  font-size: 0.92rem;
+  font-weight: 800;
+  list-style: none;
+}
+
+.table-section > summary::-webkit-details-marker { display: none; }
+.table-section > summary::after { content: "+"; color: var(--primary); font-size: 1.2rem; }
+.table-section[open] > summary { margin-bottom: 12px; }
+.table-section[open] > summary::after { content: "−"; }
+
 table {
   width: 100%;
   border-collapse: collapse;
@@ -468,6 +557,10 @@ th, td {
 }
 
 th { background: #f1f5fa; color: #536177; font-weight: 800; }
+.sortable-header { cursor: pointer; user-select: none; }
+.sortable-header:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+.sortable-header[aria-sort="ascending"]::after { content: " ▲"; font-size: 0.68em; }
+.sortable-header[aria-sort="descending"]::after { content: " ▼"; font-size: 0.68em; }
 tbody tr:hover td { background: #fafcff; }
 
 .pending-count {
@@ -492,6 +585,18 @@ tbody tr:hover td { background: #fafcff; }
 .user-actions select {
   min-width: 105px;
   max-width: 130px;
+}
+
+.homework-description {
+  grid-column: 1 / -1;
+}
+
+.submission-grade {
+  display: grid;
+  grid-template-columns: minmax(90px, 0.4fr) minmax(130px, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+  min-width: 360px;
 }
 
 .user-management-toolbar {
@@ -598,6 +703,20 @@ tbody tr:hover td { background: #fafcff; }
   border-color: #263b56;
 }
 
+:root[data-theme="dark"] .dashboard-nav {
+  background: var(--surface);
+  border-color: var(--border);
+}
+
+:root[data-theme="dark"] .table-section {
+  background: var(--surface);
+  border-color: var(--border);
+}
+
+:root[data-theme="dark"] .dashboard-tab.is-active {
+  color: #fff;
+}
+
 :root[data-theme="dark"] td,
 :root[data-theme="dark"] .table-wrap {
   border-color: #263b56;
@@ -632,12 +751,15 @@ tbody tr:hover td { background: #fafcff; }
 
 @media (max-width: 680px) {
   .topbar { position: static; }
+  .dashboard-nav { top: 0; }
   .session-bar { width: 100%; justify-content: space-between; }
   .auth-grid { grid-template-columns: 1fr; }
   .auth-grid .card { min-height: auto; }
   .auth-hero { min-height: 280px; }
   .stats-grid { grid-template-columns: 1fr 1fr; }
   .dashboard-head { align-items: flex-start; gap: 12px; }
+  .table-toolbar { align-items: stretch; flex-direction: column; }
+  .table-search { max-width: none; }
   .container { margin-top: 16px; }
   .user-management-toolbar { grid-template-columns: 1fr; }
 }

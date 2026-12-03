@@ -42,6 +42,40 @@ app.json_provider_class = CustomJSONProvider
 app.json = CustomJSONProvider(app)
 
 
+def ensure_database_schema():
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    try:
+        cursor.execute("SHOW COLUMNS FROM classes")
+        class_columns = {row[0] for row in cursor.fetchall()}
+        if "homeroom_teacher_id" not in class_columns:
+            cursor.execute(
+                """
+                ALTER TABLE classes
+                ADD COLUMN homeroom_teacher_id INT NULL,
+                ADD CONSTRAINT fk_class_homeroom_teacher
+                FOREIGN KEY (homeroom_teacher_id) REFERENCES users(id) ON DELETE SET NULL
+                """
+            )
+
+        cursor.execute("SHOW COLUMNS FROM subjects")
+        subject_columns = {row[0] for row in cursor.fetchall()}
+        if "teacher_user_id" not in subject_columns:
+            cursor.execute(
+                """
+                ALTER TABLE subjects
+                ADD COLUMN teacher_user_id INT NULL,
+                ADD CONSTRAINT fk_subject_teacher
+                FOREIGN KEY (teacher_user_id) REFERENCES users(id) ON DELETE SET NULL
+                """
+            )
+
+        conn.commit()
+    finally:
+        cursor.close()
+        conn.close()
+
+
 class AuthError(Exception):
     def __init__(self, message: str, status_code: int = 401):
         super().__init__(message)
@@ -62,6 +96,9 @@ def get_db_connection():
         password=os.getenv("DB_PASSWORD", "Bytyqi.1"),
         database=os.getenv("DB_NAME", "school_management_db"),
     )
+
+
+ensure_database_schema()
 
 
 def utc_now_naive() -> datetime:
@@ -180,10 +217,14 @@ def get_allowed_student_ids(cursor, user: dict) -> list[int] | None:
             """
             SELECT DISTINCT st.id
             FROM students st
-            JOIN class_schedules cs ON cs.class_id = st.class_id
-            WHERE cs.teacher_user_id = %s
+            LEFT JOIN class_schedules cs ON cs.class_id = st.class_id
+            LEFT JOIN classes c ON c.id = st.class_id
+            LEFT JOIN subjects sub ON sub.id = cs.subject_id
+            WHERE c.homeroom_teacher_id = %s
+               OR cs.teacher_user_id = %s
+               OR sub.teacher_user_id = %s
             """,
-            (user["id"],),
+            (user["id"], user["id"], user["id"]),
         )
         return [int(r["id"]) for r in cursor.fetchall()]
     if role == "student":
@@ -213,15 +254,27 @@ def teacher_can_access_subject_or_class(
         cursor.execute(
             """
             SELECT 1
-            FROM class_schedules cs
-            WHERE cs.subject_id = %s
-              AND cs.teacher_user_id = %s
+            FROM subjects sub
+            LEFT JOIN class_schedules cs ON cs.subject_id = sub.id
+            WHERE sub.id = %s
+              AND (sub.teacher_user_id = %s OR cs.teacher_user_id = %s)
             LIMIT 1
             """,
-            (subject_id, user["id"]),
+            (subject_id, user["id"], user["id"]),
         )
         if not cursor.fetchone():
-            return False
+            cursor.execute(
+                """
+                SELECT 1
+                FROM classes c
+                JOIN subjects sub ON sub.id = %s
+                WHERE c.homeroom_teacher_id = %s
+                LIMIT 1
+                """,
+                (subject_id, user["id"]),
+            )
+            if not cursor.fetchone():
+                return False
 
     if class_id is not None:
         cursor.execute(
@@ -964,8 +1017,10 @@ def list_homework():
     conn = get_db_connection()
     cursor = conn.cursor(dictionary=True)
     try:
-        cursor.execute(
-            """
+        allowed_ids = get_allowed_student_ids(cursor, user)
+        if user["role"] == "admin":
+            cursor.execute(
+                """
             SELECT hw.*, c.name AS class_name, sub.subject_name, sub.code AS subject_code,
                    u.full_name AS teacher_name
             FROM homework_assignments hw
@@ -973,11 +1028,37 @@ def list_homework():
             JOIN subjects sub ON sub.id = hw.subject_id
             LEFT JOIN users u ON u.id = hw.teacher_user_id
             ORDER BY hw.due_date ASC, hw.id DESC
-            """
-        )
-        assignments = [serialize_row(r) for r in cursor.fetchall()]
+                """
+            )
+            assignments = [serialize_row(r) for r in cursor.fetchall()]
+        elif allowed_ids:
+            student_placeholders = ",".join(["%s"] * len(allowed_ids))
+            cursor.execute(
+                f"SELECT DISTINCT class_id FROM students WHERE id IN ({student_placeholders}) AND class_id IS NOT NULL",
+                tuple(allowed_ids),
+            )
+            class_ids = [row["class_id"] for row in cursor.fetchall()]
+            if class_ids:
+                class_placeholders = ",".join(["%s"] * len(class_ids))
+                cursor.execute(
+                    f"""
+                    SELECT hw.*, c.name AS class_name, sub.subject_name, sub.code AS subject_code,
+                           u.full_name AS teacher_name
+                    FROM homework_assignments hw
+                    JOIN classes c ON c.id = hw.class_id
+                    JOIN subjects sub ON sub.id = hw.subject_id
+                    LEFT JOIN users u ON u.id = hw.teacher_user_id
+                    WHERE hw.class_id IN ({class_placeholders})
+                    ORDER BY hw.due_date ASC, hw.id DESC
+                    """,
+                    tuple(class_ids),
+                )
+                assignments = [serialize_row(r) for r in cursor.fetchall()]
+            else:
+                assignments = []
+        else:
+            assignments = []
 
-        allowed_ids = get_allowed_student_ids(cursor, user)
         submissions = []
         if allowed_ids:
             placeholders = ",".join(["%s"] * len(allowed_ids))
@@ -1144,6 +1225,35 @@ def grade_homework_submission(submission_id: int):
 
 # -------------------- DIGITAL SIGNATURES --------------------
 
+@app.get("/api/signatures")
+def list_signatures():
+    user = require_auth()
+    conn = get_db_connection()
+    cursor = conn.cursor(dictionary=True)
+    try:
+        allowed_ids = get_allowed_student_ids(cursor, user)
+        if not allowed_ids:
+            return jsonify({"signatures": []})
+
+        placeholders = ",".join(["%s"] * len(allowed_ids))
+        cursor.execute(
+            f"""
+            SELECT ds.*, st.full_name AS student_name, st.student_code,
+                   u.full_name AS signer_name
+            FROM document_signatures ds
+            JOIN students st ON st.id = ds.student_id
+            LEFT JOIN users u ON u.id = ds.signer_user_id
+            WHERE ds.student_id IN ({placeholders})
+            ORDER BY ds.signed_at DESC, ds.id DESC
+            """,
+            tuple(allowed_ids),
+        )
+        return jsonify({"signatures": [serialize_row(r) for r in cursor.fetchall()]})
+    finally:
+        cursor.close()
+        conn.close()
+
+
 @app.post("/api/signatures")
 def create_signature():
     user = require_auth()
@@ -1160,6 +1270,9 @@ def create_signature():
     cursor = conn.cursor(dictionary=True)
     try:
         allowed_ids = get_allowed_student_ids(cursor, user)
+        cursor.execute("SELECT id FROM students WHERE id = %s", (student_id,))
+        if not cursor.fetchone():
+            return jsonify({"error": "Nxënësi nuk u gjet."}), 404
         if allowed_ids is not None and int(student_id) not in allowed_ids:
             return jsonify({"error": "Nuk keni të drejtë të nënshkruani për këtë nxënës."}), 403
 
@@ -1233,6 +1346,48 @@ def admin_update_user(target_user_id: int):
         conn.close()
 
 
+@app.patch("/api/admin/users/<int:target_user_id>/status")
+def admin_update_user_status(target_user_id: int):
+    return admin_update_user(target_user_id)
+
+
+@app.post("/api/admin/users/<int:target_user_id>/approve")
+def admin_approve_user(target_user_id: int):
+    admin = require_role("admin")
+    conn = get_db_connection()
+    cursor = conn.cursor(dictionary=True)
+    try:
+        cursor.execute("SELECT id, status FROM users WHERE id = %s", (target_user_id,))
+        user = cursor.fetchone()
+        if not user:
+            return jsonify({"error": "Përdoruesi nuk u gjet."}), 404
+        cursor.execute("UPDATE users SET status = 'active' WHERE id = %s", (target_user_id,))
+        log_audit(cursor, admin, "admin.user.approve", "user", target_user_id)
+        conn.commit()
+        return jsonify({"message": "Përdoruesi u aprovua."})
+    finally:
+        cursor.close()
+        conn.close()
+
+
+@app.delete("/api/admin/users/<int:target_user_id>/reject")
+def admin_reject_user(target_user_id: int):
+    admin = require_role("admin")
+    conn = get_db_connection()
+    cursor = conn.cursor(dictionary=True)
+    try:
+        cursor.execute("SELECT id FROM users WHERE id = %s", (target_user_id,))
+        if not cursor.fetchone():
+            return jsonify({"error": "Përdoruesi nuk u gjet."}), 404
+        cursor.execute("DELETE FROM users WHERE id = %s", (target_user_id,))
+        log_audit(cursor, admin, "admin.user.reject", "user", target_user_id)
+        conn.commit()
+        return jsonify({"message": "Kërkesa e përdoruesit u refuzua."})
+    finally:
+        cursor.close()
+        conn.close()
+
+
 @app.post("/api/admin/classes")
 def admin_create_class():
     admin = require_role("admin")
@@ -1254,6 +1409,58 @@ def admin_create_class():
         log_audit(cursor, admin, "admin.class.create", "class", cls_id, {"name": name, "academic_year": academic_year})
         conn.commit()
         return jsonify({"message": "Klasa u shtua.", "id": cls_id}), 201
+    finally:
+        cursor.close()
+        conn.close()
+
+
+@app.patch("/api/admin/classes/<int:class_id>")
+def admin_update_class(class_id: int):
+    admin = require_role("admin")
+    data = request.get_json(silent=True) or {}
+    updates = []
+    params = []
+
+    if "name" in data and (data.get("name") or "").strip():
+        updates.append("name = %s")
+        params.append(data["name"].strip())
+    if "academic_year" in data and (data.get("academic_year") or "").strip():
+        updates.append("academic_year = %s")
+        params.append(data["academic_year"].strip())
+    if "homeroom_teacher_id" in data:
+        updates.append("homeroom_teacher_id = %s")
+        params.append(data.get("homeroom_teacher_id") or None)
+
+    if not updates:
+        return jsonify({"error": "Nuk u dërgua asnjë fushë për përditësim."}), 400
+
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    try:
+        params.append(class_id)
+        cursor.execute(f"UPDATE classes SET {', '.join(updates)} WHERE id = %s", tuple(params))
+        if cursor.rowcount == 0:
+            return jsonify({"error": "Klasa nuk u gjet."}), 404
+        log_audit(cursor, admin, "admin.class.update", "class", class_id, data)
+        conn.commit()
+        return jsonify({"message": "Klasa u përditësua."})
+    finally:
+        cursor.close()
+        conn.close()
+
+
+@app.delete("/api/admin/classes/<int:class_id>")
+def admin_delete_class(class_id: int):
+    admin = require_role("admin")
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    try:
+        cursor.execute("DELETE FROM classes WHERE id = %s", (class_id,))
+        if cursor.rowcount == 0:
+            return jsonify({"error": "Klasa nuk u gjet."}), 404
+        log_audit(cursor, admin, "admin.class.delete", "class", class_id)
+        conn.commit()
+        return jsonify({"message": "Klasa u fshi."})
     finally:
         cursor.close()
         conn.close()
@@ -1305,6 +1512,9 @@ def admin_update_subject(subject_id: int):
     if "code" in data and (data.get("code") or "").strip():
         updates.append("code = %s")
         params.append(data["code"].strip().upper())
+    if "teacher_user_id" in data:
+        updates.append("teacher_user_id = %s")
+        params.append(data.get("teacher_user_id") or None)
 
     if not updates:
         return jsonify({"error": "Nuk u dërgua asnjë fushë për përditësim."}), 400
@@ -1317,6 +1527,23 @@ def admin_update_subject(subject_id: int):
         log_audit(cursor, admin, "admin.subject.update", "subject", subject_id, data)
         conn.commit()
         return jsonify({"message": "Lënda u përditësua."})
+    finally:
+        cursor.close()
+        conn.close()
+
+
+@app.delete("/api/admin/subjects/<int:subject_id>")
+def admin_delete_subject(subject_id: int):
+    admin = require_role("admin")
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    try:
+        cursor.execute("DELETE FROM subjects WHERE id = %s", (subject_id,))
+        if cursor.rowcount == 0:
+            return jsonify({"error": "Lënda nuk u gjet."}), 404
+        log_audit(cursor, admin, "admin.subject.delete", "subject", subject_id)
+        conn.commit()
+        return jsonify({"message": "Lënda u fshi."})
     finally:
         cursor.close()
         conn.close()
@@ -1336,10 +1563,49 @@ def admin_create_schedule():
 
     if not all([class_id, subject_id, teacher_user_id, day_of_week, start_time, end_time]):
         return jsonify({"error": "Plotësoni të gjitha fushat e orarit."}), 400
+    if day_of_week not in ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat"):
+        return jsonify({"error": "Dita e javës nuk është e vlefshme."}), 400
+
+    try:
+        start_clock = time.fromisoformat(start_time)
+        end_clock = time.fromisoformat(end_time)
+    except ValueError:
+        return jsonify({"error": "Format i pavlefshëm i orës. Përdorni HH:MM."}), 400
+    if end_clock <= start_clock:
+        return jsonify({"error": "Ora e mbarimit duhet të jetë pas orës së fillimit."}), 400
 
     conn = get_db_connection()
-    cursor = conn.cursor()
+    cursor = conn.cursor(dictionary=True)
     try:
+        cursor.execute("SELECT id FROM classes WHERE id = %s", (class_id,))
+        if not cursor.fetchone():
+            return jsonify({"error": "Klasa nuk u gjet."}), 404
+        cursor.execute("SELECT id FROM subjects WHERE id = %s", (subject_id,))
+        if not cursor.fetchone():
+            return jsonify({"error": "Lënda nuk u gjet."}), 404
+        cursor.execute("SELECT id FROM users WHERE id = %s AND role = 'teacher' AND status = 'active'", (teacher_user_id,))
+        if not cursor.fetchone():
+            return jsonify({"error": "Mësuesi aktiv nuk u gjet."}), 404
+
+        cursor.execute(
+            """
+            SELECT id FROM class_schedules
+            WHERE day_of_week = %s
+              AND ((start_time < %s AND end_time > %s)
+                OR (start_time < %s AND end_time > %s)
+                OR (start_time >= %s AND end_time <= %s))
+              AND (class_id = %s OR teacher_user_id = %s)
+            LIMIT 1
+            """,
+            (
+                day_of_week, end_time, start_time,
+                end_time, start_time, start_time, end_time,
+                class_id, teacher_user_id,
+            ),
+        )
+        if cursor.fetchone():
+            return jsonify({"error": "Ka konflikt me një orë tjetër në të njëjtën klasë ose për të njëjtin mësues."}), 409
+
         cursor.execute(
             """
             INSERT INTO class_schedules
@@ -1352,6 +1618,45 @@ def admin_create_schedule():
         log_audit(cursor, admin, "admin.schedule.create", "class_schedule", sch_id, data)
         conn.commit()
         return jsonify({"message": "Ora u shtua në orar.", "id": sch_id}), 201
+    finally:
+        cursor.close()
+        conn.close()
+
+
+@app.get("/api/admin/schedules")
+def admin_list_schedules():
+    require_role("admin")
+    conn = get_db_connection()
+    cursor = conn.cursor(dictionary=True)
+    try:
+        cursor.execute(
+            """
+            SELECT cs.*, c.name AS class_name, sub.subject_name, u.full_name AS teacher_name
+            FROM class_schedules cs
+            JOIN classes c ON c.id = cs.class_id
+            JOIN subjects sub ON sub.id = cs.subject_id
+            LEFT JOIN users u ON u.id = cs.teacher_user_id
+            ORDER BY FIELD(cs.day_of_week, 'Mon','Tue','Wed','Thu','Fri','Sat'), cs.start_time
+            """
+        )
+        return jsonify({"schedules": [serialize_row(r) for r in cursor.fetchall()]})
+    finally:
+        cursor.close()
+        conn.close()
+
+
+@app.delete("/api/admin/schedules/<int:schedule_id>")
+def admin_delete_schedule(schedule_id: int):
+    admin = require_role("admin")
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    try:
+        cursor.execute("DELETE FROM class_schedules WHERE id = %s", (schedule_id,))
+        if cursor.rowcount == 0:
+            return jsonify({"error": "Ora nuk u gjet."}), 404
+        log_audit(cursor, admin, "admin.schedule.delete", "class_schedule", schedule_id)
+        conn.commit()
+        return jsonify({"message": "Ora u hoq nga orari."})
     finally:
         cursor.close()
         conn.close()
@@ -1380,6 +1685,60 @@ def admin_create_student():
         log_audit(cursor, admin, "admin.student.create", "student", st_id, {"student_code": student_code, "full_name": full_name})
         conn.commit()
         return jsonify({"message": "Nxënësi u regjistrua.", "id": st_id}), 201
+    finally:
+        cursor.close()
+        conn.close()
+
+
+@app.patch("/api/admin/students/<int:student_id>")
+def admin_update_student(student_id: int):
+    admin = require_role("admin")
+    data = request.get_json(silent=True) or {}
+    updates = []
+    params = []
+    for key, column in (
+        ("student_code", "student_code"),
+        ("full_name", "full_name"),
+        ("class_id", "class_id"),
+        ("user_id", "user_id"),
+    ):
+        if key in data:
+            value = data.get(key)
+            if key in ("student_code", "full_name") and not (value or "").strip():
+                continue
+            updates.append(f"{column} = %s")
+            params.append(value.strip().upper() if key == "student_code" else value.strip() if key == "full_name" else value or None)
+
+    if not updates:
+        return jsonify({"error": "Nuk u dërgua asnjë fushë për përditësim."}), 400
+
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    try:
+        params.append(student_id)
+        cursor.execute(f"UPDATE students SET {', '.join(updates)} WHERE id = %s", tuple(params))
+        if cursor.rowcount == 0:
+            return jsonify({"error": "Nxënësi nuk u gjet."}), 404
+        log_audit(cursor, admin, "admin.student.update", "student", student_id, data)
+        conn.commit()
+        return jsonify({"message": "Nxënësi u përditësua."})
+    finally:
+        cursor.close()
+        conn.close()
+
+
+@app.delete("/api/admin/students/<int:student_id>")
+def admin_delete_student(student_id: int):
+    admin = require_role("admin")
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    try:
+        cursor.execute("DELETE FROM students WHERE id = %s", (student_id,))
+        if cursor.rowcount == 0:
+            return jsonify({"error": "Nxënësi nuk u gjet."}), 404
+        log_audit(cursor, admin, "admin.student.delete", "student", student_id)
+        conn.commit()
+        return jsonify({"message": "Nxënësi u fshi."})
     finally:
         cursor.close()
         conn.close()
@@ -1414,6 +1773,7 @@ def admin_link_parent():
         conn.close()
 
 
+@app.post("/api/admin/calendar-events")
 @app.post("/api/admin/calendar")
 def admin_create_calendar_event():
     admin = require_role("admin")
@@ -1450,6 +1810,12 @@ def admin_create_calendar_event():
 
 
 # -------------------- PORTAL OVERVIEW & REPORTS --------------------
+
+@app.get("/api/notifications")
+def list_notifications():
+    user = require_auth()
+    return jsonify({"notifications": get_notifications_for_role(user["role"])})
+
 
 @app.get("/api/portal/overview")
 def portal_overview():
@@ -1611,6 +1977,39 @@ def portal_overview():
             "signatures": signatures,
             "notifications": notifications,
             "audit_logs": audit_logs,
+        })
+    finally:
+        cursor.close()
+        conn.close()
+
+
+@app.get("/api/admin/reports/summary")
+def export_admin_summary():
+    require_role("admin")
+    conn = get_db_connection()
+    cursor = conn.cursor(dictionary=True)
+    try:
+        cursor.execute("SELECT COUNT(*) AS value FROM students")
+        students = int(cursor.fetchone()["value"])
+        cursor.execute("SELECT COUNT(*) AS value FROM classes")
+        classes = int(cursor.fetchone()["value"])
+        cursor.execute("SELECT COUNT(*) AS value FROM subjects")
+        subjects = int(cursor.fetchone()["value"])
+        cursor.execute("SELECT COUNT(*) AS value, AVG(grade_value) AS average FROM grades")
+        grades_row = cursor.fetchone()
+        average = round(float(grades_row["average"]), 2) if grades_row["average"] is not None else 0.0
+        cursor.execute("SELECT COUNT(*) AS value FROM attendance_records")
+        attendance = int(cursor.fetchone()["value"])
+        cursor.execute("SELECT COUNT(*) AS value FROM users WHERE status = 'pending'")
+        pending_users = int(cursor.fetchone()["value"])
+        return jsonify({
+            "students": students,
+            "classes": classes,
+            "subjects": subjects,
+            "grades": int(grades_row["value"]),
+            "attendance": attendance,
+            "pending_users": pending_users,
+            "average_grade": average,
         })
     finally:
         cursor.close()
